@@ -375,8 +375,13 @@ FIG_CAPTIONS = [
     ("Fig. 6", "Camera model on 3000 synthetic camera spectra: precision, recall and F1 as a function of (a) line width, (b) calibration error and (c) the number of species in the source."),
 ]
 
-AUTHOR_BIO = "<hl>[Short biography of each author: degree, institution, research interests.]</hl>"
-ACK = "<hl>[Funding sources and acknowledgements to be completed by the authors.]</hl> The authors thank the SuperLIBS team at Mount Holyoke College for releasing their spectra and the maintainers of the NIST Atomic Spectra Database."
+AUTHOR_BIO = [
+    "Beibarys Yermekuly, Khoja Akhmet Yassawi University, Turkistan, Kazakhstan. <hl>[Degree / position.]</hl> "
+    "Research interests: atomic emission spectroscopy, machine learning for spectral analysis, low-cost camera spectrometers.",
+    "Almagul Ualikhan, Khoja Akhmet Yassawi University, Turkistan, Kazakhstan. <hl>[Degree / position.]</hl> "
+    "Research interests: atomic emission spectroscopy, machine learning for spectral analysis, low-cost camera spectrometers.",
+]
+ACK = "This research received no external funding. The authors thank the SuperLIBS team at Mount Holyoke College for releasing their spectra and the maintainers of the NIST Atomic Spectra Database."
 
 
 # ------------------------------------------------------------------ OMML
@@ -565,7 +570,8 @@ def build(with_figures: bool, out: Path):
 
     # --- AUTHOR INFORMATION
     p = par(align=WD_ALIGN_PARAGRAPH.LEFT); add_runs(p, "AUTHOR INFORMATION", size=14, bold=True)
-    p = par(); add_runs(p, AUTHOR_BIO)
+    for bio in AUTHOR_BIO:
+        p = par(); add_runs(p, bio)
     p = par(); add_runs(p, "Notes", bold=True)
     p = par(); add_runs(p, "The authors declare no competing financial interest. <hl>[Confirm before submission.]</hl>")
     par()
