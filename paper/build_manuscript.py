@@ -93,7 +93,7 @@ def cite_numbers(keys: list[str]) -> str:
 TITLE = ("Compact CNN\u2013Transformer Identification of Atomic Species in Emission Spectra: "
          "Physics-Based Synthetic Training, Evaluation on Real LIBS Data, and a Grating-Camera Pipeline")
 AUTHORS = "Beibarys Yermekuly* and Almagul Ualikhan"
-AFFIL = "<hl>[Department, Faculty, University, City, Country]</hl>"
+AFFIL = "Khoja Akhmet Yassawi University, Turkistan, Kazakhstan"
 EMAIL = "Email address: ermekuly.beibarys2025@ayu.edu.kz (*B. Yermekuly). Co-author: almagul.ualikhan@ayu.edu.kz"
 
 ABSTRACT = (
