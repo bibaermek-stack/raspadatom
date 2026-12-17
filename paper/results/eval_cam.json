@@ -1,0 +1,120 @@
+{
+ "n": 3000,
+ "camera_model": {
+  "precision": 0.839,
+  "recall": 0.696,
+  "f1": 0.761
+ },
+ "lab_model_on_camera_spectra": {
+  "precision": 0.115,
+  "recall": 0.194,
+  "f1": 0.144
+ },
+ "empty_false_positive": 0.109,
+ "ci95": {
+  "camera_model": {
+   "f1": [
+    0.75,
+    0.7725
+   ],
+   "exact": [
+    0.559,
+    0.5943
+   ]
+  }
+ },
+ "exact_match": 0.576,
+ "cfl": {
+  "recall": 0.92,
+  "false_positive_rate": 0.0044,
+  "n_labelled": 301,
+  "n_cfl_samples": 301
+ },
+ "by_fwhm_nm": {
+  "1.5-3": {
+   "precision": 0.866,
+   "recall": 0.744,
+   "f1": 0.8
+  },
+  "3-6": {
+   "precision": 0.86,
+   "recall": 0.743,
+   "f1": 0.798
+  },
+  "6-12": {
+   "precision": 0.84,
+   "recall": 0.681,
+   "f1": 0.752
+  },
+  "12-30": {
+   "precision": 0.779,
+   "recall": 0.516,
+   "f1": 0.621
+  }
+ },
+ "by_calibration_error_nm": {
+  "0-2": {
+   "precision": 0.868,
+   "recall": 0.729,
+   "f1": 0.792
+  },
+  "2-5": {
+   "precision": 0.856,
+   "recall": 0.704,
+   "f1": 0.773
+  },
+  "5-100": {
+   "precision": 0.743,
+   "recall": 0.549,
+   "f1": 0.631
+  }
+ },
+ "by_species_count": {
+  "1": {
+   "precision": 0.819,
+   "recall": 0.846,
+   "f1": 0.833
+  },
+  "2": {
+   "precision": 0.884,
+   "recall": 0.718,
+   "f1": 0.793
+  },
+  "3": {
+   "precision": 0.816,
+   "recall": 0.501,
+   "f1": 0.621
+  }
+ },
+ "recall_by_species": {
+  "Na I": 0.34,
+  "O I": 0.44,
+  "Ar I": 0.52,
+  "Mn I": 0.54,
+  "Al I": 0.55,
+  "H I": 0.56,
+  "Zn I": 0.56,
+  "Li I": 0.6,
+  "Ni I": 0.6,
+  "Ne I": 0.61,
+  "Mg I": 0.63,
+  "Cd I": 0.65,
+  "Si I": 0.65,
+  "Sr I": 0.67,
+  "Cu I": 0.68,
+  "Kr I": 0.69,
+  "Ba I": 0.73,
+  "N I": 0.74,
+  "Fe I": 0.75,
+  "He I": 0.76,
+  "K I": 0.76,
+  "Xe I": 0.77,
+  "Mg II": 0.78,
+  "Ca I": 0.79,
+  "C I": 0.82,
+  "Ti I": 0.82,
+  "Cr I": 0.83,
+  "Hg I": 0.83,
+  "CFL": 0.92
+ }
+}
