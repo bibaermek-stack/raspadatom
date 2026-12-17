@@ -92,9 +92,9 @@ def cite_numbers(keys: list[str]) -> str:
 # ------------------------------------------------------------------ мәтін
 TITLE = ("Compact CNN\u2013Transformer Identification of Atomic Species in Emission Spectra: "
          "Physics-Based Synthetic Training, Evaluation on Real LIBS Data, and a Grating-Camera Pipeline")
-AUTHORS = "Beibarys Yermekuly* and Almagul Ualikhan"
+AUTHORS = "Beibarys Yermekuly and Almagul Ualikhan"
 AFFIL = "Khoja Akhmet Yassawi University, Turkistan, Kazakhstan"
-EMAIL = "Email address: ermekuly.beibarys2025@ayu.edu.kz (*B. Yermekuly). Co-author: almagul.ualikhan@ayu.edu.kz"
+EMAIL = "Email addresses: ermekuly.beibarys2025@ayu.edu.kz, almagul.ualikhan@ayu.edu.kz"
 
 ABSTRACT = (
     "Deciding which elements are present in an atomic emission spectrum is routine for experts but difficult to automate "
@@ -543,7 +543,6 @@ def build(with_figures: bool, out: Path):
     p = par("BB_Author_Name", WD_ALIGN_PARAGRAPH.JUSTIFY); add_runs(p, AUTHORS, size=10.5)
     p = par("Normal", WD_ALIGN_PARAGRAPH.LEFT); add_runs(p, AFFIL)
     par()
-    p = par("FA_Author_Info_Subtitle"); add_runs(p, "Corresponding Author", size=10.5)
     p = par(); add_runs(p, EMAIL)
     par()
     p = par(); add_runs(p, "ABSTRACT", size=14, bold=True)
@@ -567,9 +566,6 @@ def build(with_figures: bool, out: Path):
     # --- AUTHOR INFORMATION
     p = par(align=WD_ALIGN_PARAGRAPH.LEFT); add_runs(p, "AUTHOR INFORMATION", size=14, bold=True)
     p = par(); add_runs(p, AUTHOR_BIO)
-    p = par("FA_Author_Info_Subtitle"); add_runs(p, "Corresponding Author", size=10.5)
-    p = par(); add_runs(p, "*Beibarys Yermekuly <hl>[confirm corresponding author]</hl>")
-    p = par(); add_runs(p, "Email address: ermekuly.beibarys2025@ayu.edu.kz")
     p = par(); add_runs(p, "Notes", bold=True)
     p = par(); add_runs(p, "The authors declare no competing financial interest. <hl>[Confirm before submission.]</hl>")
     par()
