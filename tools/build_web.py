@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
+PWA_FILES = ["sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"]   # бетпен бірге серверден беріледі
 
 
 def parts():
@@ -56,7 +57,9 @@ def main():
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(standalone(), encoding="utf-8")
-    print(f"{out}: {out.stat().st_size/1024:.0f} КБ")
+    for name in PWA_FILES:
+        (out.parent / name).write_bytes((WEB / name).read_bytes())
+    print(f"{out}: {out.stat().st_size/1024:.0f} КБ (+ {', '.join(PWA_FILES)})")
     if a.artifact:
         art = Path(a.artifact)
         art.parent.mkdir(parents=True, exist_ok=True)

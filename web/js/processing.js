@@ -107,7 +107,8 @@
   // шикі деректің көршілес айырмаларынан шу (тегістелсе, сүзгінің күшейту коэффициентіне көбейтіледі)
   function noiseOf(y, segs, window) {
     var d = [];
-    segs.forEach(function (s) { for (var i = s[0] + 1; i <= s[1]; i++) d.push(Math.abs(y[i] - y[i - 1])); });
+    // нөлге қиылған фон (қараңғы кадрдан кейінгі 0, 0 жұптары) шуды кемітіп көрсетпеуі үшін есептелмейді
+    segs.forEach(function (s) { for (var i = s[0] + 1; i <= s[1]; i++) if (y[i] !== 0 || y[i - 1] !== 0) d.push(Math.abs(y[i] - y[i - 1])); });
     var sigma = 1.4826 * median(d) / Math.SQRT2;
     if (window >= 3) {
       var w = sgWeights((window - 1) / 2, Math.min(ORDER, window - 1), 0);
@@ -134,11 +135,13 @@
     return right - left;
   }
 
+  var NOISE_SIGMA = 4.5;   // шыңның ең аз биіктігі мен айқындылығы (шу σ-сымен)
+
   function findPeaks(wl, y, segs, noise, minRel) {
     var max = 0, i, out = [];
     for (i = 0; i < y.length; i++) if (y[i] > max) max = y[i];
     if (!(max > 0)) return out;
-    var minHeight = Math.max(minRel * max, 4 * noise), minProm = Math.max(minRel * max / 2, 4 * noise);
+    var minHeight = Math.max(minRel * max, NOISE_SIGMA * noise), minProm = Math.max(minRel * max / 2, NOISE_SIGMA * noise);
     segs.forEach(function (s) {
       var a = s[0], b = s[1];
       for (var i = a + 1; i < b; i++) {

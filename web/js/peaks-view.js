@@ -151,5 +151,5 @@
     return { node: node, draw: function () { drawFit(canvas, fit); } };
   }
 
-  SL.peaksView = { render: render, renderFit: renderFit };
+  SL.peaksView = { render: render, renderFit: renderFit, sci: sci };
 })();

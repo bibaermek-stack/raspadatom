@@ -22,6 +22,7 @@
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
     <button type="button" class="btn small ghost top-btn" id="themeBtn">◐ Жүйе</button>
+    <button type="button" class="btn small ghost help-btn" id="helpBtn" aria-haspopup="dialog" aria-label="Нұсқаулық" title="Нұсқаулық">?</button>
   </header>
 
   <div id="viewLab">
@@ -386,6 +387,12 @@
             <input id="measurementFile" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" class="visually-hidden">
             <button id="measurementSave" class="btn small primary" type="button" disabled>Тарихқа сақтау</button>
             <button id="measurementExport" class="btn small" type="button" disabled>CSV жүктеу</button>
+            <button id="measurementReport" class="btn small" type="button" disabled title="Графигі мен кестелері бар есепті басып шығару немесе PDF етіп сақтау">Есеп (PDF)</button>
+          </div>
+          <div class="row">
+            <button id="measurementBackup" class="btn small ghost" type="button">Тарихтың көшірмесі (JSON)</button>
+            <label class="btn small ghost" for="measurementRestore">Көшірмеден қалпына келтіру</label>
+            <input id="measurementRestore" type="file" accept=".json,application/json" class="visually-hidden">
           </div>
         </div>
         <p id="measurementStatus" class="hint" role="status"></p>
@@ -448,6 +455,26 @@
   </main>
 </div>
 
+<dialog id="helpDlg" class="help-dlg" aria-labelledby="helpTitle">
+  <div class="help-head"><h2 id="helpTitle">Нұсқаулық</h2><form method="dialog"><button class="btn small">Жабу</button></form></div>
+  <div class="help-body">
+    <h3>Зертхана</h3>
+    <p>Ең көбі үш түрді таңдаңыз немесе дайын мысалды басыңыз; «Белгісіз қоспа» құрамды жасырады. Сәулелену мен жұтылу режимі бар. Графиктегі шыңды басқанда сәйкес ауысу 3D атомда көрсетіледі. «Өлшеулерге ашу», «Сілтеме», «PNG» түймелері спектрді сақтауға және бөлісуге арналған.</p>
+    <p>ЖИ панеліндегі «?» модель қай шыңдарға сүйенгенін көрсетеді, «Шуға сезімталдық» шу өзгергенде ықтималдықтың қаншаға ауытқитынын есептейді.</p>
+    <h3>Камера</h3>
+    <p>Суретті таңдаңыз, фото түсіріңіз немесе камераны қосыңыз. Флуоресцентті шаммен автокалибровка жасаңыз (немесе екі белгілі сызық бойынша қолмен), содан кейін алынған спектрді өлшеулерге ашыңыз.</p>
+    <h3>Өлшеулер</h3>
+    <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
+    <h3>Анықтамалық және тест</h3>
+    <p>Периодтық кестеден элементті таңдаңыз немесе сызықтарды толқын ұзындығы бойынша іздеңіз. Тестте жауапты 1–4 пернелерімен таңдап, Enter арқылы келесі сұраққа өтуге болады.</p>
+    <h3>Офлайн және деректер</h3>
+    <p>Сайт бір рет ашылғаннан кейін интернетсіз де ашылады, ал қолдайтын браузерлерде қолданба ретінде орнатуға болады. Өлшеулер мен суреттер құрылғыдан шықпайды: бәрі браузерде есептеледі.</p>
+    <p class="hint">ЖИ моделі синтетикалық спектрлерде оқытылған: бұл сертификатталған химиялық талдау емес. Сызықтар NIST Atomic Spectra Database дерегінен алынған.</p>
+  </div>
+</dialog>
+
+<div id="printReport"></div>
+
 <script src="data/lines.js"></script>
 <script src="data/model.js"></script>
 <script src="data/model_cam.js"></script>
@@ -474,6 +501,12 @@
 <script src="js/explain.js"></script>
 <script src="js/explain-view.js"></script>
 <script src="js/peaks-view.js"></script>
+<script src="js/backup.js"></script>
+<script src="js/report.js"></script>
+<script src="js/wavecal.js"></script>
+<script src="js/wavecal-view.js"></script>
+<script src="js/help.js"></script>
+<script src="js/pwa.js"></script>
 <script src="js/measurement-panel.js"></script>
 <script src="js/absorbance.js"></script>
 <script src="js/absorbance-view.js"></script>

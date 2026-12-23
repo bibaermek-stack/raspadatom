@@ -62,7 +62,9 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     await page.click('[data-scene=atom]'); await page.waitForTimeout(300);
     await page.locator('#linesTable tbody tr').nth(2).click();
     await page.click('#btnMystery'); await page.waitForTimeout(250);
-    await page.click('.sp[data-n="Na I"]'); await page.click('#bCheck'); await page.waitForTimeout(150);
+    // қоспада жоқ түрді болжамға алу: «дұрыс!» кездейсоқ шығып, «Жауабын көрсету» жоғалмасын
+    const wrong = await page.evaluate(() => ['Na I', 'He I', 'Ne I', 'Ar I'].find(n => !window.__SL.state.mystery.truth.some(s => s.name === n)));
+    await page.click('.sp[data-n="' + wrong + '"]'); await page.click('#bCheck'); await page.waitForTimeout(150);
     await page.click('#bReveal'); await page.waitForTimeout(150);
     check(!(await page.locator('#bExit').isHidden()), name + ': Шығу түймесі жоқ');
     await page.click('#bExit'); await page.waitForTimeout(250);
@@ -176,7 +178,7 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       // өңдеу: фон, тегістеу, шыңдар кестесі, CSV және үміткерден зертханаға өту
       await page.check('#measurementBaseline');
       await page.selectOption('#measurementSmooth', '9');
-      assert.match(await page.locator('#measurementPeaks tbody').textContent(), /Ca II 393\.37/);
+      assert.match(await page.locator('#measurementPeaks .peaks tbody').textContent(), /Ca II 393\.37/);
       const peakCsv = page.waitForEvent('download');
       await page.click('#measurementPeaks button:has-text("Шыңдар CSV")');
       assert.match(fs.readFileSync(await (await peakCsv).path(), 'utf8'), /^peak_nm,rel_height/);
@@ -189,18 +191,47 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       const download = page.waitForEvent('download');
       await page.click('#measurementExport');
       assert.match(fs.readFileSync(await (await download).path(), 'utf8'), /^wavelength_nm,intensity,peak/);
+      // басып шығарылатын есеп пен тарих көшірмесі
+      await page.evaluate(() => { window.print = () => { window.__printed = true; }; });
+      await page.click('#measurementReport');
+      await page.waitForFunction(() => window.__printed);
+      assert.match(await page.textContent('#printReport'), /Спектр өлшеу есебі.*libs.*Шыңдар.*ЖИ талдауы/s);
+      assert.equal(await page.locator('#printReport img').count(), 1);
+      const backup = page.waitForEvent('download');
+      await page.click('#measurementBackup');
+      const backupPath = path.join(tmp, 'backup.json');
+      await (await backup).saveAs(backupPath);
+      assert.equal(JSON.parse(fs.readFileSync(backupPath, 'utf8')).records.length, 1);
       await page.reload();
       await page.selectOption('#measurementHistory', saved);
       await page.click('#measurementOpen');
       assert.equal(await page.inputValue('#measurementName'), 'Лаборатория үлгісі');
       await page.click('#measurementRemove');
       assert.equal(await page.locator('#measurementHistory option').count(), 1);
+      await page.locator('#measurementRestore').setInputFiles(backupPath);
+      await page.waitForFunction(() => /^1 өлшем қалпына келтірілді\./.test(document.querySelector('#measurementStatus').textContent));
+      await page.locator('#measurementRestore').setInputFiles(backupPath);
+      await page.waitForFunction(() => /^0 өлшем.*1 қайталанғаны/.test(document.querySelector('#measurementStatus').textContent));
+      // калибрлеу: бір жұп ығысу береді, түзетілген нұсқа жаңа өлшем болып ашылады
+      await page.selectOption('#measurementHistory', { index: 1 });
+      await page.click('#measurementOpen');
+      await page.click('#measurementPeaks .wavecal summary');
+      await page.selectOption('.wavecal .field:nth-child(2) select', { index: 1 });
+      await page.click('.wavecal button:has-text("Жұпты қосу")');
+      assert.match(await page.textContent('.wavecal-summary'), /тек ығысу/);
+      await page.click('.wavecal button:has-text("Түзетуді қолдану")');
+      assert.match(await page.inputValue('#measurementName'), /\(калибрленген\)$/);
     } else {
       await page.click('#labCapture');
       await page.check('#measurementBaseline');
-      check(await page.locator('#measurementPeaks tbody tr').count() > 0, name + ': шыңдар кестесі бос');
+      check(await page.locator('#measurementPeaks .peaks tbody tr').count() > 0, name + ': шыңдар кестесі бос');
       const overPeaks = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(overPeaks <= 1, name + ': шыңдар: көлденең скролл ' + overPeaks + 'px');
+      await page.click('#measurementPeaks .wavecal summary');
+      await page.selectOption('.wavecal .field:nth-child(2) select', { index: 1 });
+      await page.click('.wavecal button:has-text("Жұпты қосу")');
+      const overCal = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(overCal <= 1, name + ': калибрлеу: көлденең скролл ' + overCal + 'px');
     }
     await page.click('[data-view=measure]');
     await page.click('#absDemo');
@@ -223,6 +254,16 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     check(/шуға сезімталдық\./.test(await page.textContent('#aiBody')), name + ': шуға сезімталдық жазуы жоқ');
     const overAi = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     check(overAi <= 1, name + ': ЖИ түсіндірмесі: көлденең скролл ' + overAi + 'px');
+    // Фраунгофер әріптері мен нұсқаулық
+    await page.click('#presets .chip:has-text("Фраунгофер")');
+    await page.waitForFunction(() => /D/.test(document.querySelector('#graph').dataset.fraunhofer));
+    check((await page.getAttribute('#graph', 'data-fraunhofer')) === 'KHFDC', name + ': Фраунгофер әріптері: ' + await page.getAttribute('#graph', 'data-fraunhofer'));
+    await page.click('#helpBtn');
+    check(await page.evaluate(() => document.querySelector('#helpDlg').open), name + ': нұсқаулық ашылмады');
+    const overHelp = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overHelp <= 1, name + ': нұсқаулық: көлденең скролл ' + overHelp + 'px');
+    await page.keyboard.press('Escape');
+    check(!(await page.evaluate(() => document.querySelector('#helpDlg').open)), name + ': нұсқаулық жабылмады');
     check(errs.length === 0, name + ': консоль қателері: ' + errs.slice(0, 3).join(' | '));
     await page.close();
   }

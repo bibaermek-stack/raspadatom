@@ -4,7 +4,7 @@
 
   const { SL, SL_MEASUREMENTS: measurements, SL_DATA, SL_MODEL, SL_MODEL_CAM } = window;
   const elements = {};
-  for (const name of ['Name', 'File', 'Save', 'Export', 'History', 'Compare', 'Open', 'Remove',
+  for (const name of ['Name', 'File', 'Save', 'Export', 'Report', 'Backup', 'Restore', 'History', 'Compare', 'Open', 'Remove',
     'Status', 'Graph', 'Summary', 'Analysis', 'Peaks', 'Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol']) {
     elements[name] = document.getElementById('measurement' + name);
   }
@@ -33,6 +33,9 @@
   const SHOWN_PEAKS = 30;
   const INSTRUMENT_KEY = 'spectra-instrument-fwhm';
   let fitCard = null;
+  let fitSummary = null;
+  const calibrations = new WeakMap();
+  const sources = { csv: 'CSV файлы', camera: 'камера', lab: 'зертхана моделі' };
 
   function options() {
     const width = Number(elements.BaselineNm.value);
@@ -88,7 +91,7 @@
   }
 
   function updateButtons() {
-    elements.Save.disabled = elements.Export.disabled = elements.Name.disabled = !active;
+    elements.Save.disabled = elements.Export.disabled = elements.Report.disabled = elements.Name.disabled = !active;
     elements.Open.disabled = elements.Remove.disabled = !findRecord(elements.History.value);
     elements.Compare.disabled = !active || records.length === 0;
   }
@@ -367,8 +370,8 @@
     elements.Analysis.append(box);
   }
 
-  function saveText(text, filename) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  function saveText(text, filename, type = 'text/csv;charset=utf-8') {
+    const url = URL.createObjectURL(new Blob([text], { type }));
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
@@ -409,6 +412,11 @@
     });
     if (fitCard) fitCard.node.remove();
     fitCard = view;
+    const stark = SL.peakfit.isHalpha(fit.x0) ? SL.peakfit.stark(fit, instrument) : null;
+    fitSummary = 'Шың №' + (k + 1) + ' (pseudo-Voigt): орталық ' + fit.x0.toFixed(3) + ' нм, FWHM ' + fit.w.toFixed(3) + ' нм, η = ' +
+      fit.eta.toFixed(2) + ', ауданы ' + fit.area.toPrecision(4) + ', R² = ' + fit.r2.toFixed(4) +
+      (stark && stark.ne ? '. Hα Штарк ені бойынша n_e ≈ ' + SL.peaksView.sci(stark.ne) + ' см⁻³' +
+        (instrument > 0 ? ' (аспап ені ' + instrument + ' нм).' : ' (аспап ені берілмеген, сондықтан асыра бағаланған).') : '.');
     elements.Peaks.append(view.node);
     view.draw();
     view.node.scrollIntoView({ block: 'nearest' });
@@ -417,6 +425,7 @@
   function renderPeaks() {
     elements.Peaks.replaceChildren();
     fitCard = null;
+    fitSummary = null;
     if (!active) return;
     const result = process(active);
     const tol = Number(elements.PeakTol.value);
@@ -433,6 +442,60 @@
       onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i }),
       onFit: k => showFit(rows, k)
     }));
+    if (rows.length) elements.Peaks.append(SL.wavecalView.render({
+      rows,
+      state: calibrationState(snapshot),
+      range: [snapshot.wavelengths[0], snapshot.wavelengths[snapshot.wavelengths.length - 1]],
+      candidates: wl => SL.processing.candidates(wl, SL_DATA.species, 5, 8000, 8),
+      onApply: cal => attempt(() => applyCalibration(snapshot, cal))
+    }));
+  }
+
+  function calibrationState(snapshot) {
+    let state = calibrations.get(snapshot);
+    if (!state) calibrations.set(snapshot, state = { pairs: [], open: false });
+    return state;
+  }
+
+  // түзетілген толқын ұзындықтары бар жаңа (сақталмаған) өлшем; бастапқысы тарихта өзгермейді
+  function applyCalibration(snapshot, cal) {
+    const moved = SL.wavecal.apply(snapshot.wavelengths, cal);
+    const peaks = (snapshot.peaks || []).map(peak => ({ wavelength: cal.a + cal.b * peak.wavelength, intensity: peak.intensity }));
+    const name = (elements.Name.value.trim() || snapshot.name) + ' (калибрленген)';
+    setActive(measurements.create({ ...snapshot, name: name.slice(0, 120), wavelengths: moved, peaks }));
+    status('Түзетілген нұсқа ашылды. Сақтау үшін «Тарихқа сақтау» түймесін басыңыз.');
+  }
+
+  // басып шығарылатын есеп: график ашық тақырыпта салынып, суретке айналады
+  function reportData() {
+    const result = process(active);
+    const tol = Number(elements.PeakTol.value);
+    const peaks = SL.processing.strongest(result.peaks, SHOWN_PEAKS).map((peak, k) => [
+      k + 1, peak.wl.toFixed(3), peak.value.toPrecision(3), peak.fwhm ? peak.fwhm.toFixed(2) : '—',
+      SL.processing.candidates(peak.wl, SL_DATA.species, tol, 8000)
+        .map(c => c.sp.name + ' ' + c.sp.wl[c.i].toFixed(2) + ' (' + (c.delta >= 0 ? '+' : '−') + Math.abs(c.delta).toFixed(2) + ')').join('; ') || '—'
+    ]);
+    const settings = [];
+    const opts = options();
+    if (opts.smooth) settings.push('Савицкий–Голей тегістеу (' + opts.smooth + ' нүкте)');
+    if (opts.baseline) settings.push('SNIP фонын алу (' + opts.baseline + ' нм)');
+    const root = document.documentElement;
+    const theme = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    draw();
+    const image = elements.Graph.width ? elements.Graph.toDataURL('image/png') : null;
+    if (theme === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
+    draw();
+    const analysisLines = Array.from(elements.Analysis.querySelectorAll('ul > li'), li => li.textContent);
+    if (plot) analysisLines.push(...Array.from(plot.node.querySelectorAll('p'), p => p.textContent).slice(0, 2));
+    const wavelengths = active.wavelengths;
+    return {
+      name: elements.Name.value || active.name,
+      createdAt: active.createdAt,
+      source: sources[active.source] || active.source,
+      range: number.format(wavelengths[0]) + '–' + number.format(wavelengths[wavelengths.length - 1]) + ' нм, ' + number.format(wavelengths.length) + ' нүкте',
+      settings, image, peaks, fit: fitSummary, analysis: analysisLines
+    };
   }
 
   function render() {
@@ -459,6 +522,37 @@
     saveText(measurements.toCSV(snapshot), fileName(snapshot.name) + '.csv');
     status('CSV файлы жүктелуде.');
   }));
+  elements.Report.addEventListener('click', () => attempt(() => SL.report.print(reportData())));
+  elements.Backup.addEventListener('click', () => attempt(() => {
+    const all = measurements.list();
+    if (!all.length) { status('Тарих бос: сақталатын ештеңе жоқ.', true); return; }
+    saveText(SL.backup.toJSON(all), 'spectrum-measurements.json', 'application/json');
+    status(all.length + ' өлшем JSON файлына жазылды.');
+  }));
+  elements.Restore.addEventListener('change', async () => {
+    const file = elements.Restore.files[0];
+    elements.Restore.value = '';
+    if (!file) return;
+    let text;
+    try {
+      if (file.size > SL.backup.MAX_BYTES) throw new Error('Көшірме файлы тым үлкен.');
+      text = await file.text();
+    } catch (error) {
+      status(error.message, true);
+      return;
+    }
+    attempt(() => {
+      const { add, skipped } = SL.backup.newOnly(SL.backup.parse(text, measurements.create), measurements.list());
+      let saved = 0;
+      try {
+        for (const record of add) { measurements.save(record); saved++; }
+      } finally {
+        refreshHistory();
+        updateButtons();
+      }
+      status(saved + ' өлшем қалпына келтірілді' + (skipped ? ', ' + skipped + ' қайталанғаны өткізілді.' : '.'));
+    });
+  });
   elements.Open.addEventListener('click', () => attempt(() => {
     const snapshot = findRecord(elements.History.value);
     if (snapshot) {

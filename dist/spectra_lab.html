@@ -74,6 +74,14 @@ button, label.btn { touch-action: manipulation; }
 .top .sub { color: var(--muted); font-size: 13px; }
 .top .sub b { color: var(--fg); font-weight: 600; }
 .top-btn { margin-left: auto; }
+.help-btn { min-width: 34px; margin-left: -8px; font-weight: 700; }
+.help-dlg { width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); color: var(--fg); }
+.help-dlg::backdrop { background: rgba(0, 0, 0, 0.55); }
+.help-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.help-head h2 { margin: 0; font-size: 16px; }
+.help-body { padding: 2px 16px 18px; font-size: 14px; line-height: 1.55; }
+.help-body h3 { margin: 16px 0 4px; font-size: 14px; }
+.help-body p { margin: 0 0 6px; }
 .color-top { display: flex; gap: 12px; align-items: center; }
 .swatch { width: 62px; height: 62px; flex: 0 0 auto; border-radius: 10px; border: 1px solid var(--line-strong); background: #000; }
 .color-info { display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); min-width: 0; }
@@ -114,6 +122,23 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .process-controls .field input[type="number"] { width: 90px; }
 .process-controls .check { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
 .peaks { margin-top: 12px; }
+@media (max-width: 520px) {
+  /* телефонда: № · λ · «Аппрокс.», үміткерлер астында бүкіл енімен (биіктігі мен ені CSV-де) */
+  .peaks table.lines, .peaks table.lines tbody { display: block; }
+  .peaks table.lines thead, .peaks table.lines td:nth-child(3), .peaks table.lines td:nth-child(4) { display: none; }
+  .peaks table.lines tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .peaks table.lines td { border: 0; padding: 2px 4px; }
+  .peaks table.lines td.peak-cands { grid-row: 2; grid-column: 1 / -1; }
+  .peaks table.lines td:nth-child(6) { grid-row: 1; grid-column: 3; }
+  .peaks .chip { font-size: 11px; padding-left: 7px; padding-right: 7px; }
+}
+.wavecal { margin-top: 12px; }
+.wavecal summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.wavecal-form { flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0; }
+.wavecal-form .field { margin: 0; max-width: 100%; }
+.wavecal select { max-width: 100%; }
+.wavecal .num-in { width: 110px; }
+.wavecal table.lines tr { cursor: default; }
 .peaks h3 { margin: 0; font-size: 13px; }
 .peaks-wrap { max-height: 360px; overflow: auto; margin-top: 6px; }
 .peaks-wrap thead th { position: sticky; top: 0; background: var(--panel); }
@@ -147,6 +172,20 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .abs-graphs canvas { display: block; width: 100%; height: 260px; border: 1px solid var(--line); border-radius: 6px; }
 #absTable .num-in { margin-left: 0; }
 @media (max-width: 560px) { #absTable th, #absTable td { padding: 4px 3px; } #absTable .num-in { width: 70px; } #absTable td select { max-width: 150px; } }
+#printReport { display: none; }
+@media print {
+  body.printing-report > *:not(#printReport) { display: none !important; }
+  body.printing-report { background: #fff; }
+  body.printing-report #printReport { display: block; color: #000; font-size: 12px; }
+  #printReport h1 { font-size: 18px; margin: 0 0 4px; }
+  #printReport h2 { font-size: 14px; margin: 14px 0 6px; }
+  #printReport .report-name { font-weight: 600; margin: 0 0 8px; }
+  #printReport img { max-width: 100%; border: 1px solid #ccc; }
+  #printReport table { width: 100%; border-collapse: collapse; }
+  #printReport th, #printReport td { border: 1px solid #bbb; padding: 3px 6px; text-align: left; }
+  #printReport .report-foot { color: #555; margin-top: 14px; }
+  #printReport .report-sign { margin-top: 28px; }
+}
 .share-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 0 12px 8px; }
 .share-box input { flex: 1 1 220px; min-width: 0; padding: 4px 8px; font: 12px var(--font-mono); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); }
 
@@ -375,7 +414,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
+  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }
 
@@ -394,6 +433,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
     <button type="button" class="btn small ghost top-btn" id="themeBtn">◐ Жүйе</button>
+    <button type="button" class="btn small ghost help-btn" id="helpBtn" aria-haspopup="dialog" aria-label="Нұсқаулық" title="Нұсқаулық">?</button>
   </header>
 
   <div id="viewLab">
@@ -758,6 +798,12 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
             <input id="measurementFile" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" class="visually-hidden">
             <button id="measurementSave" class="btn small primary" type="button" disabled>Тарихқа сақтау</button>
             <button id="measurementExport" class="btn small" type="button" disabled>CSV жүктеу</button>
+            <button id="measurementReport" class="btn small" type="button" disabled title="Графигі мен кестелері бар есепті басып шығару немесе PDF етіп сақтау">Есеп (PDF)</button>
+          </div>
+          <div class="row">
+            <button id="measurementBackup" class="btn small ghost" type="button">Тарихтың көшірмесі (JSON)</button>
+            <label class="btn small ghost" for="measurementRestore">Көшірмеден қалпына келтіру</label>
+            <input id="measurementRestore" type="file" accept=".json,application/json" class="visually-hidden">
           </div>
         </div>
         <p id="measurementStatus" class="hint" role="status"></p>
@@ -819,6 +865,26 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     </section>
   </main>
 </div>
+
+<dialog id="helpDlg" class="help-dlg" aria-labelledby="helpTitle">
+  <div class="help-head"><h2 id="helpTitle">Нұсқаулық</h2><form method="dialog"><button class="btn small">Жабу</button></form></div>
+  <div class="help-body">
+    <h3>Зертхана</h3>
+    <p>Ең көбі үш түрді таңдаңыз немесе дайын мысалды басыңыз; «Белгісіз қоспа» құрамды жасырады. Сәулелену мен жұтылу режимі бар. Графиктегі шыңды басқанда сәйкес ауысу 3D атомда көрсетіледі. «Өлшеулерге ашу», «Сілтеме», «PNG» түймелері спектрді сақтауға және бөлісуге арналған.</p>
+    <p>ЖИ панеліндегі «?» модель қай шыңдарға сүйенгенін көрсетеді, «Шуға сезімталдық» шу өзгергенде ықтималдықтың қаншаға ауытқитынын есептейді.</p>
+    <h3>Камера</h3>
+    <p>Суретті таңдаңыз, фото түсіріңіз немесе камераны қосыңыз. Флуоресцентті шаммен автокалибровка жасаңыз (немесе екі белгілі сызық бойынша қолмен), содан кейін алынған спектрді өлшеулерге ашыңыз.</p>
+    <h3>Өлшеулер</h3>
+    <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
+    <h3>Анықтамалық және тест</h3>
+    <p>Периодтық кестеден элементті таңдаңыз немесе сызықтарды толқын ұзындығы бойынша іздеңіз. Тестте жауапты 1–4 пернелерімен таңдап, Enter арқылы келесі сұраққа өтуге болады.</p>
+    <h3>Офлайн және деректер</h3>
+    <p>Сайт бір рет ашылғаннан кейін интернетсіз де ашылады, ал қолдайтын браузерлерде қолданба ретінде орнатуға болады. Өлшеулер мен суреттер құрылғыдан шықпайды: бәрі браузерде есептеледі.</p>
+    <p class="hint">ЖИ моделі синтетикалық спектрлерде оқытылған: бұл сертификатталған химиялық талдау емес. Сызықтар NIST Atomic Spectra Database дерегінен алынған.</p>
+  </div>
+</dialog>
+
+<div id="printReport"></div>
 <script>
 /* data/lines.js */
 /* Автоматты түрде жасалған: python tools/export_web.py. NIST ASD деректері. */
@@ -4461,7 +4527,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   // шикі деректің көршілес айырмаларынан шу (тегістелсе, сүзгінің күшейту коэффициентіне көбейтіледі)
   function noiseOf(y, segs, window) {
     var d = [];
-    segs.forEach(function (s) { for (var i = s[0] + 1; i <= s[1]; i++) d.push(Math.abs(y[i] - y[i - 1])); });
+    // нөлге қиылған фон (қараңғы кадрдан кейінгі 0, 0 жұптары) шуды кемітіп көрсетпеуі үшін есептелмейді
+    segs.forEach(function (s) { for (var i = s[0] + 1; i <= s[1]; i++) if (y[i] !== 0 || y[i - 1] !== 0) d.push(Math.abs(y[i] - y[i - 1])); });
     var sigma = 1.4826 * median(d) / Math.SQRT2;
     if (window >= 3) {
       var w = sgWeights((window - 1) / 2, Math.min(ORDER, window - 1), 0);
@@ -4488,11 +4555,13 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     return right - left;
   }
 
+  var NOISE_SIGMA = 4.5;   // шыңның ең аз биіктігі мен айқындылығы (шу σ-сымен)
+
   function findPeaks(wl, y, segs, noise, minRel) {
     var max = 0, i, out = [];
     for (i = 0; i < y.length; i++) if (y[i] > max) max = y[i];
     if (!(max > 0)) return out;
-    var minHeight = Math.max(minRel * max, 4 * noise), minProm = Math.max(minRel * max / 2, 4 * noise);
+    var minHeight = Math.max(minRel * max, NOISE_SIGMA * noise), minProm = Math.max(minRel * max / 2, NOISE_SIGMA * noise);
     segs.forEach(function (s) {
       var a = s[0], b = s[1];
       for (var i = a + 1; i < b; i++) {
@@ -5159,7 +5228,338 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     return { node: node, draw: function () { drawFit(canvas, fit); } };
   }
 
-  SL.peaksView = { render: render, renderFit: renderFit };
+  SL.peaksView = { render: render, renderFit: renderFit, sci: sci };
+})();
+
+</script>
+<script>
+/* js/backup.js */
+/* Өлшеулер тарихының резервтік көшірмесі (JSON): барлығын бір файлға шығару және қайта жүктеу.
+   Әр жазба measurements.create арқылы тексеріледі; бірдей жазба екінші рет қосылмайды. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else { root.SL = root.SL || {}; root.SL.backup = factory(); }
+})(typeof window !== 'undefined' ? window : globalThis, function () {
+  'use strict';
+
+  var FORMAT = 'spectra-lab-measurements', VERSION = 1;
+  var MAX_BYTES = 20 * 1024 * 1024, MAX_RECORDS = 500;
+
+  function toJSON(records, now) {
+    return JSON.stringify({
+      format: FORMAT, version: VERSION, exportedAt: new Date(now === undefined ? Date.now() : now).toISOString(),
+      records: records.map(function (r) {
+        return { name: r.name, source: r.source, createdAt: r.createdAt, wavelengths: r.wavelengths, intensity: r.intensity, peaks: r.peaks };
+      })
+    });
+  }
+
+  // create — measurements.create
+  function parse(text, create) {
+    if (text.length > MAX_BYTES) throw new Error('Көшірме файлы тым үлкен.');
+    var data;
+    try { data = JSON.parse(text); } catch (error) { throw new Error('Бұл JSON файлы емес.'); }
+    if (!data || data.format !== FORMAT || !Array.isArray(data.records)) throw new Error('Бұл өлшеулердің көшірме файлы емес.');
+    if (data.version !== VERSION) throw new Error('Көшірменің нұсқасы қолдау таппайды.');
+    if (data.records.length > MAX_RECORDS) throw new Error('Көшірмеде жазба тым көп.');
+    return data.records.map(function (record, i) {
+      try { return create(record || {}); }
+      catch (error) { throw new Error((i + 1) + '-жазба жарамсыз: ' + error.message); }
+    });
+  }
+
+  function key(r) {
+    var n = r.intensity.length;
+    return [r.name, r.createdAt, n, r.intensity[0], r.intensity[n - 1]].join('|');
+  }
+
+  // бар жазбалармен (не файл ішінде) қайталанатындарын алып тастайды
+  function newOnly(incoming, existing) {
+    var seen = new Set(existing.map(key)), add = [];
+    incoming.forEach(function (r) {
+      var k = key(r);
+      if (!seen.has(k)) { seen.add(k); add.push(r); }
+    });
+    return { add: add, skipped: incoming.length - add.length };
+  }
+
+  return { toJSON: toJSON, parse: parse, newOnly: newOnly, MAX_BYTES: MAX_BYTES };
+});
+
+</script>
+<script>
+/* js/report.js */
+/* Өлшем бойынша басып шығарылатын есеп (зертханалық жұмысқа): график, шыңдар кестесі, аппроксимация, ЖИ талдауы.
+   Экранда жасырын; тек басып шығарғанда көрінеді (браузерден PDF етіп сақтауға болады). */
+(function () {
+  'use strict';
+  var SL = window.SL;
+
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function table(head, rows) {
+    var t = el('table'), h = el('thead'), tr = el('tr'), body = el('tbody');
+    head.forEach(function (c) { tr.append(el('th', c)); });
+    h.append(tr);
+    rows.forEach(function (cells) {
+      var row = el('tr');
+      cells.forEach(function (c) { row.append(el('td', String(c))); });
+      body.append(row);
+    });
+    t.append(h, body);
+    return t;
+  }
+
+  // o: {name, createdAt, source, range, settings: [..], image, peaks: [[..]], fit: text|null, analysis: [..]}
+  function build(o) {
+    var box = document.getElementById('printReport');
+    box.replaceChildren();
+    box.append(el('h1', 'Спектр өлшеу есебі'), el('p', o.name, 'report-name'));
+    var meta = [['Өлшеу уақыты', new Date(o.createdAt).toLocaleString('kk-KZ')], ['Дерек көзі', o.source], ['Аралық', o.range]];
+    if (o.settings.length) meta.push(['Өңдеу', o.settings.join(', ')]);
+    box.append(table(['Сипаттама', 'Мәні'], meta));
+    if (o.image) {
+      var img = el('img');
+      img.alt = 'Спектр графигі';
+      img.src = o.image;
+      box.append(el('h2', 'Спектр'), img);
+    }
+    if (o.peaks.length) box.append(el('h2', 'Шыңдар (NIST үміткерлері, Δ = өлшенген − NIST)'),
+      table(['№', 'λ, нм', 'Биіктігі', 'Ені, нм', 'Үміткерлер'], o.peaks));
+    if (o.fit) box.append(el('h2', 'Шыңды аппроксимациялау'), el('p', o.fit));
+    if (o.analysis.length) {
+      box.append(el('h2', 'ЖИ талдауы'));
+      var list = el('ul');
+      o.analysis.forEach(function (line) { list.append(el('li', line)); });
+      box.append(list);
+    }
+    box.append(el('p', 'Спектр зертханасы. Сызықтар: NIST ASD. ЖИ моделі синтетикалық спектрлерде оқытылған; бұл сертификатталған химиялық талдау емес.', 'report-foot'));
+    box.append(el('p', 'Орындаған: ______________________    Тексерген: ______________________', 'report-sign'));
+    return box;
+  }
+
+  // сурет жүктелгенше күтіп, басып шығару терезесін ашады
+  function print(o) {
+    var box = build(o), img = box.querySelector('img');
+    var go = function () {
+      document.body.classList.add('printing-report');
+      window.print();
+    };
+    if (img && !img.complete) { img.addEventListener('load', go, { once: true }); img.addEventListener('error', go, { once: true }); }
+    else setTimeout(go, 0);
+  }
+
+  window.addEventListener('afterprint', function () { document.body.classList.remove('printing-report'); });
+
+  SL.report = { build: build, print: print };
+})();
+
+</script>
+<script>
+/* js/wavecal.js */
+/* Толқын ұзындығын калибрлеу: өлшенген шыңдар мен белгілі сызықтардан түзету.
+ * Бір жұп (не 100 нм-ден жақын жұптар) тек ығысуды береді; алшақ жұптар λ' = a + b·λ түзуін ең кіші квадраттармен береді.
+ * Жақын жұптардан масштаб есептелмейді: шыңдағы 0,1 нм қате 60 нм алшақтықта спектр шетінде 1 нм-ге өседі. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else (root.SL = root.SL || {}).wavecal = factory();
+})(typeof window !== 'undefined' ? window : globalThis, function () {
+  'use strict';
+
+  var MIN_SPREAD = 100;   // нм: масштабты бағалау үшін ең аз алшақтық
+  var MAX_SCALE = 0.05;   // |b − 1| шегі
+  var MAX_SHIFT = 30;     // нм: деректің шетіндегі ең үлкен түзету
+
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+
+  // pairs: [{measured, reference}], range: [λmin, λmax] (міндетті емес)
+  function fit(pairs, range) {
+    if (!pairs || !pairs.length) throw new Error('Кемінде бір жұп қосыңыз.');
+    var m = [], r = [];
+    pairs.forEach(function (p) {
+      if (!Number.isFinite(p.measured) || !Number.isFinite(p.reference) || !(p.reference > 0)) throw new Error('Жұптағы толқын ұзындығы жарамсыз.');
+      m.push(p.measured); r.push(p.reference);
+    });
+    var mx = mean(m), my = mean(r), b = 1, linear = false;
+    if (Math.max.apply(null, m) - Math.min.apply(null, m) >= MIN_SPREAD) {
+      var sxx = 0, sxy = 0;
+      m.forEach(function (v, i) { sxx += (v - mx) * (v - mx); sxy += (v - mx) * (r[i] - my); });
+      b = sxy / sxx; linear = true;
+    }
+    var a = my - b * mx;
+    if (Math.abs(b - 1) > MAX_SCALE) throw new Error('Жұптар бір-біріне қайшы (масштаб ' + b.toFixed(3) + '): сызықтар дұрыс сәйкестендірілгенін тексеріңіз.');
+    var ends = range || [Math.min.apply(null, m), Math.max.apply(null, m)];
+    var shift = Math.max(Math.abs(a + (b - 1) * ends[0]), Math.abs(a + (b - 1) * ends[1]));
+    if (shift > MAX_SHIFT) throw new Error('Түзету тым үлкен (' + shift.toFixed(1) + ' нм): жұптарды тексеріңіз.');
+    var residuals = m.map(function (v, i) { return r[i] - (a + b * v); });
+    var lo = Math.min.apply(null, m), hi = Math.max.apply(null, m);
+    return {
+      a: a, b: b, linear: linear, residuals: residuals,
+      shifts: ends.map(function (v) { return a + (b - 1) * v; }),
+      extrapolated: linear && Math.max(lo - ends[0], ends[1] - hi) > hi - lo,
+      rms: Math.sqrt(mean(residuals.map(function (e) { return e * e; })))
+    };
+  }
+
+  function apply(wavelengths, cal) {
+    return Array.from(wavelengths, function (w) { return cal.a + cal.b * w; });
+  }
+
+  return { fit: fit, apply: apply, MIN_SPREAD: MIN_SPREAD };
+});
+
+</script>
+<script>
+/* js/wavecal-view.js */
+// Өлшеулер бөліміндегі калибрлеу панелі: шыңды белгілі сызықпен жұптау, түзетуді көру және қолдану.
+(function () {
+  'use strict';
+  var SL = window.SL;
+
+  function el(tag, text, cls) {
+    var node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  }
+
+  function signed(v) { return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2); }
+
+  function field(label, control) {
+    var box = el('label', label, 'field');
+    box.append(control);
+    return box;
+  }
+
+  // o: {rows: [{peak}], state: {pairs, open}, range: [λmin, λmax], candidates(λ), onApply(cal)}
+  function render(o) {
+    var state = o.state, box = el('details', undefined, 'wavecal');
+    box.open = state.open;
+    box.addEventListener('toggle', function () { state.open = box.open; });
+    box.append(el('summary', 'Толқын ұзындығын калибрлеу'));
+    box.append(el('p', 'Белгілі сызыққа сәйкес келетін шыңды таңдаңыз. Бір жұп тек ығысуды, алшақ (≥ ' + SL.wavecal.MIN_SPREAD +
+      ' нм) екі не одан көп жұп ығысу мен масштабты түзетеді. Мүмкін болса, қосарланған емес, жеке тұрған сызықты таңдаңыз.', 'hint'));
+
+    var peakSel = el('select'), refSel = el('select'), input = el('input', undefined, 'num-in');
+    o.rows.forEach(function (row, k) { peakSel.add(new Option('№' + (k + 1) + ' — ' + row.peak.wl.toFixed(3) + ' нм', String(k))); });
+    input.type = 'number'; input.step = '0.001'; input.min = '1';
+    function fillReference() {
+      var peak = o.rows[Number(peakSel.value)].peak;
+      refSel.replaceChildren(new Option('Сызықты таңдаңыз (±5 нм)', ''));
+      o.candidates(peak.wl).forEach(function (c) {
+        refSel.add(new Option(c.sp.name + ' ' + c.sp.wl[c.i].toFixed(3) + ' (Δ ' + (c.delta >= 0 ? '+' : '−') + Math.abs(c.delta).toFixed(2) + ')', String(c.sp.wl[c.i])));
+      });
+      input.value = '';
+    }
+    peakSel.addEventListener('change', fillReference);
+    refSel.addEventListener('change', function () { input.value = refSel.value; });
+    fillReference();
+
+    var add = el('button', 'Жұпты қосу', 'btn small');
+    add.type = 'button';
+    var form = el('div', undefined, 'row wavecal-form');
+    form.append(field('Шың', peakSel), field('Анықтама сызық', refSel), field('не λ, нм', input), add);
+
+    var table = el('table', undefined, 'lines'), body = el('tbody'), head = el('tr');
+    ['Өлшенген, нм', 'Анықтама, нм', 'Қалдық, нм', ''].forEach(function (h) { head.append(el('th', h)); });
+    var thead = el('thead'); thead.append(head); table.append(thead, body);
+    var summary = el('p', undefined, 'hint wavecal-summary'), apply = el('button', 'Түзетуді қолдану', 'btn small primary');
+    apply.type = 'button';
+    summary.setAttribute('role', 'status');
+    var cal = null;
+
+    function update(message) {
+      var error = message || '';
+      cal = null;
+      if (state.pairs.length) {
+        try { cal = SL.wavecal.fit(state.pairs, o.range); } catch (e) { error = e.message; }
+      }
+      body.replaceChildren();
+      state.pairs.forEach(function (pair, i) {
+        var line = el('tr'), cell = el('td'), remove = el('button', '✕', 'btn small ghost');
+        remove.type = 'button';
+        remove.setAttribute('aria-label', 'Жұпты өшіру: ' + pair.measured.toFixed(3) + ' нм');
+        remove.addEventListener('click', function () { state.pairs.splice(i, 1); update(); });
+        cell.append(remove);
+        line.append(el('td', pair.measured.toFixed(3), 'num'), el('td', pair.reference.toFixed(3), 'num'),
+          el('td', cal ? (cal.residuals[i] >= 0 ? '+' : '−') + Math.abs(cal.residuals[i]).toFixed(3) : '—', 'num'), cell);
+        body.append(line);
+      });
+      table.hidden = !state.pairs.length;
+      summary.classList.toggle('bad', !!error);
+      summary.textContent = error || (cal ? (cal.linear
+        ? 'λ′ = ' + cal.a.toFixed(3) + ' + ' + cal.b.toFixed(5) + '·λ (түзету ' + signed(cal.shifts[0]) + ' … ' + signed(cal.shifts[1]) + ' нм)'
+        : 'λ′ = λ ' + (cal.a >= 0 ? '+ ' : '− ') + Math.abs(cal.a).toFixed(3) + ' нм (тек ығысу)') +
+        (state.pairs.length > 1 ? ', қалдықтың RMS-і ' + cal.rms.toFixed(3) + ' нм.' : '.') +
+        (cal.extrapolated ? ' Спектрдің бір шеті жұптардан алыс: ол жақта түзету дәлдігі төмен.' : '') : '');
+      apply.disabled = !cal;
+    }
+    add.addEventListener('click', function () {
+      var measured = o.rows[Number(peakSel.value)].peak.wl, reference = Number(input.value);
+      if (!input.value || !(reference > 0)) { update('Анықтама сызықты таңдаңыз не λ енгізіңіз.'); return; }
+      var same = state.pairs.findIndex(function (p) { return Math.abs(p.measured - measured) < 1e-6; });
+      if (same >= 0) state.pairs.splice(same, 1);
+      state.pairs.push({ measured: measured, reference: reference });
+      update();
+    });
+    apply.addEventListener('click', function () { if (cal) o.onApply(cal); });
+
+    var wrap = el('div', undefined, 'table-wrap');
+    wrap.append(table);
+    box.append(form, wrap, summary, apply);
+    update();
+    return box;
+  }
+
+  SL.wavecalView = { render: render };
+})();
+
+</script>
+<script>
+/* js/help.js */
+// Тақырыптағы «?» түймесі: нұсқаулық терезесі.
+(function () {
+  'use strict';
+  var button = document.getElementById('helpBtn'), dialog = document.getElementById('helpDlg');
+  if (!button || !dialog) return;
+  button.addEventListener('click', function () {
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+    dialog.scrollTop = 0;
+  });
+  // фонды (backdrop) басса да жабылады
+  dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+})();
+
+</script>
+<script>
+/* js/pwa.js */
+// Офлайн режим мен «қолданба ретінде орнату»: тек http(s) арқылы ашылғанда.
+// Файлдан (file://) ашылған бір файлдық нұсқа онсыз да желісіз жұмыс істейді.
+(function () {
+  'use strict';
+  if (!/^https?:$/.test(location.protocol) || !('serviceWorker' in navigator)) return;
+  [['manifest', 'manifest.webmanifest'], ['icon', 'icon-192.png']].forEach(function (pair) {
+    var link = document.createElement('link');
+    link.rel = pair[0];
+    link.href = pair[1];
+    document.head.appendChild(link);
+  });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js')
+      .then(function () { return navigator.serviceWorker.ready; })
+      .then(function (registration) {
+        var urls = [location.href.split('#')[0], new URL('./', location.href).href].concat(
+          performance.getEntriesByType('resource').map(function (e) { return e.name; })
+            .filter(function (url) { return url.indexOf(location.origin + '/') === 0; }));
+        registration.active.postMessage({ cache: urls });
+      })
+      .catch(function () { /* sw.js жоқ ортада (мысалы, алдын ала қарау) бет әдеттегідей істейді */ });
+  });
 })();
 
 </script>
@@ -5171,7 +5571,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
   const { SL, SL_MEASUREMENTS: measurements, SL_DATA, SL_MODEL, SL_MODEL_CAM } = window;
   const elements = {};
-  for (const name of ['Name', 'File', 'Save', 'Export', 'History', 'Compare', 'Open', 'Remove',
+  for (const name of ['Name', 'File', 'Save', 'Export', 'Report', 'Backup', 'Restore', 'History', 'Compare', 'Open', 'Remove',
     'Status', 'Graph', 'Summary', 'Analysis', 'Peaks', 'Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol']) {
     elements[name] = document.getElementById('measurement' + name);
   }
@@ -5200,6 +5600,9 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   const SHOWN_PEAKS = 30;
   const INSTRUMENT_KEY = 'spectra-instrument-fwhm';
   let fitCard = null;
+  let fitSummary = null;
+  const calibrations = new WeakMap();
+  const sources = { csv: 'CSV файлы', camera: 'камера', lab: 'зертхана моделі' };
 
   function options() {
     const width = Number(elements.BaselineNm.value);
@@ -5255,7 +5658,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   }
 
   function updateButtons() {
-    elements.Save.disabled = elements.Export.disabled = elements.Name.disabled = !active;
+    elements.Save.disabled = elements.Export.disabled = elements.Report.disabled = elements.Name.disabled = !active;
     elements.Open.disabled = elements.Remove.disabled = !findRecord(elements.History.value);
     elements.Compare.disabled = !active || records.length === 0;
   }
@@ -5534,8 +5937,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     elements.Analysis.append(box);
   }
 
-  function saveText(text, filename) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  function saveText(text, filename, type = 'text/csv;charset=utf-8') {
+    const url = URL.createObjectURL(new Blob([text], { type }));
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
@@ -5576,6 +5979,11 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     });
     if (fitCard) fitCard.node.remove();
     fitCard = view;
+    const stark = SL.peakfit.isHalpha(fit.x0) ? SL.peakfit.stark(fit, instrument) : null;
+    fitSummary = 'Шың №' + (k + 1) + ' (pseudo-Voigt): орталық ' + fit.x0.toFixed(3) + ' нм, FWHM ' + fit.w.toFixed(3) + ' нм, η = ' +
+      fit.eta.toFixed(2) + ', ауданы ' + fit.area.toPrecision(4) + ', R² = ' + fit.r2.toFixed(4) +
+      (stark && stark.ne ? '. Hα Штарк ені бойынша n_e ≈ ' + SL.peaksView.sci(stark.ne) + ' см⁻³' +
+        (instrument > 0 ? ' (аспап ені ' + instrument + ' нм).' : ' (аспап ені берілмеген, сондықтан асыра бағаланған).') : '.');
     elements.Peaks.append(view.node);
     view.draw();
     view.node.scrollIntoView({ block: 'nearest' });
@@ -5584,6 +5992,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   function renderPeaks() {
     elements.Peaks.replaceChildren();
     fitCard = null;
+    fitSummary = null;
     if (!active) return;
     const result = process(active);
     const tol = Number(elements.PeakTol.value);
@@ -5600,6 +6009,60 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i }),
       onFit: k => showFit(rows, k)
     }));
+    if (rows.length) elements.Peaks.append(SL.wavecalView.render({
+      rows,
+      state: calibrationState(snapshot),
+      range: [snapshot.wavelengths[0], snapshot.wavelengths[snapshot.wavelengths.length - 1]],
+      candidates: wl => SL.processing.candidates(wl, SL_DATA.species, 5, 8000, 8),
+      onApply: cal => attempt(() => applyCalibration(snapshot, cal))
+    }));
+  }
+
+  function calibrationState(snapshot) {
+    let state = calibrations.get(snapshot);
+    if (!state) calibrations.set(snapshot, state = { pairs: [], open: false });
+    return state;
+  }
+
+  // түзетілген толқын ұзындықтары бар жаңа (сақталмаған) өлшем; бастапқысы тарихта өзгермейді
+  function applyCalibration(snapshot, cal) {
+    const moved = SL.wavecal.apply(snapshot.wavelengths, cal);
+    const peaks = (snapshot.peaks || []).map(peak => ({ wavelength: cal.a + cal.b * peak.wavelength, intensity: peak.intensity }));
+    const name = (elements.Name.value.trim() || snapshot.name) + ' (калибрленген)';
+    setActive(measurements.create({ ...snapshot, name: name.slice(0, 120), wavelengths: moved, peaks }));
+    status('Түзетілген нұсқа ашылды. Сақтау үшін «Тарихқа сақтау» түймесін басыңыз.');
+  }
+
+  // басып шығарылатын есеп: график ашық тақырыпта салынып, суретке айналады
+  function reportData() {
+    const result = process(active);
+    const tol = Number(elements.PeakTol.value);
+    const peaks = SL.processing.strongest(result.peaks, SHOWN_PEAKS).map((peak, k) => [
+      k + 1, peak.wl.toFixed(3), peak.value.toPrecision(3), peak.fwhm ? peak.fwhm.toFixed(2) : '—',
+      SL.processing.candidates(peak.wl, SL_DATA.species, tol, 8000)
+        .map(c => c.sp.name + ' ' + c.sp.wl[c.i].toFixed(2) + ' (' + (c.delta >= 0 ? '+' : '−') + Math.abs(c.delta).toFixed(2) + ')').join('; ') || '—'
+    ]);
+    const settings = [];
+    const opts = options();
+    if (opts.smooth) settings.push('Савицкий–Голей тегістеу (' + opts.smooth + ' нүкте)');
+    if (opts.baseline) settings.push('SNIP фонын алу (' + opts.baseline + ' нм)');
+    const root = document.documentElement;
+    const theme = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    draw();
+    const image = elements.Graph.width ? elements.Graph.toDataURL('image/png') : null;
+    if (theme === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
+    draw();
+    const analysisLines = Array.from(elements.Analysis.querySelectorAll('ul > li'), li => li.textContent);
+    if (plot) analysisLines.push(...Array.from(plot.node.querySelectorAll('p'), p => p.textContent).slice(0, 2));
+    const wavelengths = active.wavelengths;
+    return {
+      name: elements.Name.value || active.name,
+      createdAt: active.createdAt,
+      source: sources[active.source] || active.source,
+      range: number.format(wavelengths[0]) + '–' + number.format(wavelengths[wavelengths.length - 1]) + ' нм, ' + number.format(wavelengths.length) + ' нүкте',
+      settings, image, peaks, fit: fitSummary, analysis: analysisLines
+    };
   }
 
   function render() {
@@ -5626,6 +6089,37 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     saveText(measurements.toCSV(snapshot), fileName(snapshot.name) + '.csv');
     status('CSV файлы жүктелуде.');
   }));
+  elements.Report.addEventListener('click', () => attempt(() => SL.report.print(reportData())));
+  elements.Backup.addEventListener('click', () => attempt(() => {
+    const all = measurements.list();
+    if (!all.length) { status('Тарих бос: сақталатын ештеңе жоқ.', true); return; }
+    saveText(SL.backup.toJSON(all), 'spectrum-measurements.json', 'application/json');
+    status(all.length + ' өлшем JSON файлына жазылды.');
+  }));
+  elements.Restore.addEventListener('change', async () => {
+    const file = elements.Restore.files[0];
+    elements.Restore.value = '';
+    if (!file) return;
+    let text;
+    try {
+      if (file.size > SL.backup.MAX_BYTES) throw new Error('Көшірме файлы тым үлкен.');
+      text = await file.text();
+    } catch (error) {
+      status(error.message, true);
+      return;
+    }
+    attempt(() => {
+      const { add, skipped } = SL.backup.newOnly(SL.backup.parse(text, measurements.create), measurements.list());
+      let saved = 0;
+      try {
+        for (const record of add) { measurements.save(record); saved++; }
+      } finally {
+        refreshHistory();
+        updateButtons();
+      }
+      status(saved + ' өлшем қалпына келтірілді' + (skipped ? ', ' + skipped + ' қайталанғаны өткізілді.' : '.'));
+    });
+  });
   elements.Open.addEventListener('click', () => attempt(() => {
     const snapshot = findRecord(elements.History.value);
     if (snapshot) {
@@ -6467,6 +6961,9 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
   // ================= график =================
   var ML = 40, MR = 10, MT = 12, MB = 26;
+  // Фраунгофер белгілеулері (ауадағы толқын ұзындығы, нм); A мен B — Жер атмосферасының O₂ жолақтары, модельде жоқ
+  var FRAUNHOFER = [['K', 'Ca II', 393.37], ['H', 'Ca II', 396.85], ['G', 'Fe I', 430.79], ['F', 'H I', 486.13],
+    ['b', 'Mg I', 517.27], ['E', 'Fe I', 526.95], ['D', 'Na I', 589.29], ['C', 'H I', 656.28]];
   function drawGraph() {
     var cv = $('#graph'), f = fit(cv); if (!f) return;
     var ctx = f.ctx, W = f.w, H = f.h, v = view(), pw = W - ML - MR, ph = H - MT - MB, bot = MT + ph;
@@ -6523,18 +7020,34 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       ctx.strokeStyle = l.mark; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x, bot); ctx.lineTo(x, bot - hgt); ctx.stroke(); ctx.globalAlpha = 1;
     });
+    // жұтылу режимінде Фраунгофер әріптері бар сызықтардың атауы қайта жазылмайды
+    var marks = state.mode === 'absorption' && !state.mystery ? FRAUNHOFER.filter(function (f) {
+      var x = X(f[2]);
+      return x >= ML + 6 && x <= W - MR - 6 && state.sel.some(function (s) { return s.name === f[1]; });
+    }) : [];
     ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    var placed = [];
+    var placed = marks.map(function (f) { return X(f[2]); }), labels = 0;
     refLines.slice(0, 40).forEach(function (l) {
-      if (placed.length >= 9) return;
+      if (labels >= 9) return;
       var x = X(l.wl); if (x < ML + 20 || x > W - MR - 20) return;
       if (placed.some(function (p) { return Math.abs(p - x) < 58; })) return;
-      placed.push(x);
+      placed.push(x); labels++;
       var yv = Y(specAt(l.wl)), ly = Math.max(MT + 12, yv - 7);
       ctx.strokeStyle = l.mark; ctx.globalAlpha = 0.35; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(x, ly); ctx.lineTo(x, bot); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
       ctx.fillStyle = th.fg; ctx.fillText(sname(l.sp) + ' ' + l.wl.toFixed(1), x, ly);
     });
+    // Фраунгофер әрпі сызық түбінде (белгісіз қоспада жауапты ашпас үшін көрсетілмейді)
+    var boxes = [];
+    ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    marks.forEach(function (f) {
+      var x = X(f[2]), ly = Math.min(bot - 34, Y(specAt(f[2])) + 6);
+      while (boxes.some(function (b) { return Math.abs(b.x - x) < 10 && Math.abs(b.y - ly) < 12; })) ly -= 13;
+      boxes.push({ x: x, y: ly });
+      ctx.lineWidth = 3; ctx.strokeStyle = th.bg; ctx.strokeText(f[0], x, ly);
+      ctx.fillStyle = th.fg; ctx.fillText(f[0], x, ly);
+    });
+    cv.dataset.fraunhofer = marks.map(function (f) { return f[0]; }).join('');
     // таңдалған сызық
     if (state.tr) {
       var tw = state.tr.sp.wl[state.tr.i], tx = X(tw);

@@ -91,3 +91,14 @@ test('Peak and processed-spectrum CSV exports read back', () => {
   assert.equal(back.wavelengths.length, P.N);
   close(back.intensity[1000], r.signal[1000], 1e-9);
 });
+
+test('A background clipped at zero does not shrink the noise estimate', () => {
+  // қараңғы кадрды шегергенде фонның көбі 0-ге қиылады: (0, 0) жұптары шуды 3-6 есе кеміткен еді
+  const rng = P.mulberry32(5), sigma = 0.006, wl = [], y = [];
+  const gauss = () => Math.sqrt(-2 * Math.log(rng() || 1e-12)) * Math.cos(2 * Math.PI * rng());
+  for (let i = 0; i < 2048; i++) { wl.push(200 + i * 700 / 2047); y.push(Math.max(0, sigma * gauss() - 0.3 * sigma)); }
+  y[1000] = 1;
+  const r = W.analyse(wl, y, {});
+  assert.ok(r.noise > 0.45 * sigma && r.noise < 1.2 * sigma, 'noise ' + r.noise);
+  assert.ok(r.peaks.length <= 4, 'noise turned into ' + r.peaks.length + ' peaks');
+});

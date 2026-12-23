@@ -159,6 +159,9 @@
 
   // ================= график =================
   var ML = 40, MR = 10, MT = 12, MB = 26;
+  // Фраунгофер белгілеулері (ауадағы толқын ұзындығы, нм); A мен B — Жер атмосферасының O₂ жолақтары, модельде жоқ
+  var FRAUNHOFER = [['K', 'Ca II', 393.37], ['H', 'Ca II', 396.85], ['G', 'Fe I', 430.79], ['F', 'H I', 486.13],
+    ['b', 'Mg I', 517.27], ['E', 'Fe I', 526.95], ['D', 'Na I', 589.29], ['C', 'H I', 656.28]];
   function drawGraph() {
     var cv = $('#graph'), f = fit(cv); if (!f) return;
     var ctx = f.ctx, W = f.w, H = f.h, v = view(), pw = W - ML - MR, ph = H - MT - MB, bot = MT + ph;
@@ -215,18 +218,34 @@
       ctx.strokeStyle = l.mark; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x, bot); ctx.lineTo(x, bot - hgt); ctx.stroke(); ctx.globalAlpha = 1;
     });
+    // жұтылу режимінде Фраунгофер әріптері бар сызықтардың атауы қайта жазылмайды
+    var marks = state.mode === 'absorption' && !state.mystery ? FRAUNHOFER.filter(function (f) {
+      var x = X(f[2]);
+      return x >= ML + 6 && x <= W - MR - 6 && state.sel.some(function (s) { return s.name === f[1]; });
+    }) : [];
     ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    var placed = [];
+    var placed = marks.map(function (f) { return X(f[2]); }), labels = 0;
     refLines.slice(0, 40).forEach(function (l) {
-      if (placed.length >= 9) return;
+      if (labels >= 9) return;
       var x = X(l.wl); if (x < ML + 20 || x > W - MR - 20) return;
       if (placed.some(function (p) { return Math.abs(p - x) < 58; })) return;
-      placed.push(x);
+      placed.push(x); labels++;
       var yv = Y(specAt(l.wl)), ly = Math.max(MT + 12, yv - 7);
       ctx.strokeStyle = l.mark; ctx.globalAlpha = 0.35; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(x, ly); ctx.lineTo(x, bot); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
       ctx.fillStyle = th.fg; ctx.fillText(sname(l.sp) + ' ' + l.wl.toFixed(1), x, ly);
     });
+    // Фраунгофер әрпі сызық түбінде (белгісіз қоспада жауапты ашпас үшін көрсетілмейді)
+    var boxes = [];
+    ctx.font = '700 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    marks.forEach(function (f) {
+      var x = X(f[2]), ly = Math.min(bot - 34, Y(specAt(f[2])) + 6);
+      while (boxes.some(function (b) { return Math.abs(b.x - x) < 10 && Math.abs(b.y - ly) < 12; })) ly -= 13;
+      boxes.push({ x: x, y: ly });
+      ctx.lineWidth = 3; ctx.strokeStyle = th.bg; ctx.strokeText(f[0], x, ly);
+      ctx.fillStyle = th.fg; ctx.fillText(f[0], x, ly);
+    });
+    cv.dataset.fraunhofer = marks.map(function (f) { return f[0]; }).join('');
     // таңдалған сызық
     if (state.tr) {
       var tw = state.tr.sp.wl[state.tr.i], tx = X(tw);

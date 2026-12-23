@@ -102,3 +102,12 @@ def test_browser_smoke():
         pytest.skip("Node Playwright жоқ")
     r = subprocess.run(["node", str(ROOT / "web" / "tests" / "smoke.js")], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_pwa_offline():
+    """dist/ бетінің service worker арқылы сервер өшкеннен кейін де ашылуы (Playwright болса)."""
+    probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, text=True)
+    if probe.returncode != 0:
+        pytest.skip("Node Playwright жоқ")
+    r = subprocess.run(["node", str(ROOT / "web" / "tests" / "pwa.js")], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stdout + r.stderr

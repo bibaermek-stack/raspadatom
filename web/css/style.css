@@ -66,6 +66,14 @@ button, label.btn { touch-action: manipulation; }
 .top .sub { color: var(--muted); font-size: 13px; }
 .top .sub b { color: var(--fg); font-weight: 600; }
 .top-btn { margin-left: auto; }
+.help-btn { min-width: 34px; margin-left: -8px; font-weight: 700; }
+.help-dlg { width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); color: var(--fg); }
+.help-dlg::backdrop { background: rgba(0, 0, 0, 0.55); }
+.help-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.help-head h2 { margin: 0; font-size: 16px; }
+.help-body { padding: 2px 16px 18px; font-size: 14px; line-height: 1.55; }
+.help-body h3 { margin: 16px 0 4px; font-size: 14px; }
+.help-body p { margin: 0 0 6px; }
 .color-top { display: flex; gap: 12px; align-items: center; }
 .swatch { width: 62px; height: 62px; flex: 0 0 auto; border-radius: 10px; border: 1px solid var(--line-strong); background: #000; }
 .color-info { display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); min-width: 0; }
@@ -106,6 +114,23 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .process-controls .field input[type="number"] { width: 90px; }
 .process-controls .check { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
 .peaks { margin-top: 12px; }
+@media (max-width: 520px) {
+  /* телефонда: № · λ · «Аппрокс.», үміткерлер астында бүкіл енімен (биіктігі мен ені CSV-де) */
+  .peaks table.lines, .peaks table.lines tbody { display: block; }
+  .peaks table.lines thead, .peaks table.lines td:nth-child(3), .peaks table.lines td:nth-child(4) { display: none; }
+  .peaks table.lines tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .peaks table.lines td { border: 0; padding: 2px 4px; }
+  .peaks table.lines td.peak-cands { grid-row: 2; grid-column: 1 / -1; }
+  .peaks table.lines td:nth-child(6) { grid-row: 1; grid-column: 3; }
+  .peaks .chip { font-size: 11px; padding-left: 7px; padding-right: 7px; }
+}
+.wavecal { margin-top: 12px; }
+.wavecal summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.wavecal-form { flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0; }
+.wavecal-form .field { margin: 0; max-width: 100%; }
+.wavecal select { max-width: 100%; }
+.wavecal .num-in { width: 110px; }
+.wavecal table.lines tr { cursor: default; }
 .peaks h3 { margin: 0; font-size: 13px; }
 .peaks-wrap { max-height: 360px; overflow: auto; margin-top: 6px; }
 .peaks-wrap thead th { position: sticky; top: 0; background: var(--panel); }
@@ -139,6 +164,20 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .abs-graphs canvas { display: block; width: 100%; height: 260px; border: 1px solid var(--line); border-radius: 6px; }
 #absTable .num-in { margin-left: 0; }
 @media (max-width: 560px) { #absTable th, #absTable td { padding: 4px 3px; } #absTable .num-in { width: 70px; } #absTable td select { max-width: 150px; } }
+#printReport { display: none; }
+@media print {
+  body.printing-report > *:not(#printReport) { display: none !important; }
+  body.printing-report { background: #fff; }
+  body.printing-report #printReport { display: block; color: #000; font-size: 12px; }
+  #printReport h1 { font-size: 18px; margin: 0 0 4px; }
+  #printReport h2 { font-size: 14px; margin: 14px 0 6px; }
+  #printReport .report-name { font-weight: 600; margin: 0 0 8px; }
+  #printReport img { max-width: 100%; border: 1px solid #ccc; }
+  #printReport table { width: 100%; border-collapse: collapse; }
+  #printReport th, #printReport td { border: 1px solid #bbb; padding: 3px 6px; text-align: left; }
+  #printReport .report-foot { color: #555; margin-top: 14px; }
+  #printReport .report-sign { margin-top: 28px; }
+}
 .share-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 0 12px 8px; }
 .share-box input { flex: 1 1 220px; min-width: 0; padding: 4px 8px; font: 12px var(--font-mono); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); }
 
@@ -367,6 +406,6 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
+  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }
