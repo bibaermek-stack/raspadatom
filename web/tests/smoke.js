@@ -167,6 +167,8 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     check(/2 сурет орташаланды/.test(await page.textContent('#camStatus')), name + ': бірнеше сурет орташаланбады: ' + await page.textContent('#camStatus'));
     await page.click('#camLive'); await page.waitForTimeout(2500);
     check(/Тікелей камера/.test(await page.textContent('#camStatus')), name + ': тікелей камера іске қосылмады: ' + await page.textContent('#camStatus'));
+    // файлдан алынатын жалған камера баптауларды бекіте алмайды: ескерту шығуы тиіс
+    check(await page.isDisabled('#camExpLock') && /мүмкіндік бермейді/.test(await page.textContent('#camControlStatus')), name + ': экспозиция ескертуі жоқ');
     await page.click('#camAverage'); await until(/4 кадр орташаланды/);
     check(await page.textContent('#camFreeze') === 'Жалғастыру', name + ': орташаланған кадр қатырылмады');
     await page.click('#camFreeze');
@@ -305,6 +307,24 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     await page.close();
   }
   await browser.close();
+  // экспозиция мен фокусты бекіту: Chromium-ның қолмен режимі бар әдепкі жалған камерасы
+  const cam = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const page = await (await cam.newContext({ permissions: ['camera'] })).newPage();
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await page.goto('file://' + file);
+  await page.click('[data-view=cam]');
+  await page.click('#camLive');
+  await page.waitForSelector('#camControls:not([hidden])');
+  await page.check('#camExpLock');
+  await page.waitForFunction(() => /Бекітілді: экспозиция, фокус/.test(document.querySelector('#camControlStatus').textContent));
+  await page.fill('#camExposure', '1000');
+  await page.waitForFunction(() => document.querySelector('#camExposureO').textContent === '10.0 мс');
+  await page.click('#camLive');
+  check(!(await page.isVisible('#camControls')), 'камера тоқтағанда баптаулар жасырылмады');
+  check(errs.length === 0, 'камера баптаулары: қателер: ' + errs.slice(0, 3).join(' | '));
+  await cam.close();
   console.log(JSON.stringify({ ok: fail.length === 0, fail }));
   process.exit(fail.length ? 1 : 0);
 })();

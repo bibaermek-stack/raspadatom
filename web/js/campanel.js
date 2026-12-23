@@ -197,8 +197,9 @@
   function startCollect(mode) {
     var n = +$('#camAverageN').value;
     cs.lin = null; cs.frozen = false; $('#camFreeze').textContent = 'Қатыру';
-    // қараңғы кадр: ROI жарық кезінде бекітіледі, сосын жарық көзін жабуға 3 с беріледі
+    // қараңғы кадр: ROI мен экспозиция жарық кезінде бекітіледі, сосын жарық көзін жабуға 3 с беріледі
     if (mode === 'dark' && cs.roi) lockRoi(true);
+    if (mode === 'dark' && !$('#camExpLock').checked) lockCamera(true);
     cs.acc = { mode: mode, n: n, sum: null, from: performance.now() + (mode === 'dark' ? 3000 : 0) };
     precisionStatus(mode === 'dark' ? 'Жарық көзін жабыңыз: 3 с (ROI бекітілді).' : 'Кадр жиналып жатыр: 0/' + n);
   }
@@ -273,6 +274,7 @@
     if (!cs.live) return;
     cs.live.stop = true;
     try { cs.live.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ештеңе */ }
+    hideControls();
     cs.live = null; cs.acc = null; $('#camLive').textContent = 'Камераны қосу'; $('#camFreeze').hidden = true;
     $('#camDrawRoi').disabled = false;
   }
@@ -289,6 +291,8 @@
         $('#camLive').textContent = 'Камераны өшіру'; $('#camFreeze').hidden = false; $('#camFreeze').textContent = 'Қатыру';
         updateStatus('Тікелей камера: калибровка үшін алдымен флуоресцентті шамды түсіріңіз');
         requestAnimationFrame(liveLoop);
+        var live = cs.live;
+        setTimeout(function () { if (cs.live === live) showControls(); }, 500);     // кей браузер мүмкіндіктерді сәл кейін береді
       });
     }).catch(function (e) {
       updateStatus('Камераға рұқсат жоқ (' + (e && e.name || 'қате') + '). Қорғалған орта (мыс. Artifact) камераны өшіреді: «Фото түсіру» немесе «Сурет таңдау» қолданыңыз, не бетті файл ретінде жергілікті ашыңыз.');
@@ -309,6 +313,64 @@
       }
     }
     requestAnimationFrame(liveLoop);
+  }
+
+  // ================= камера баптаулары: экспозиция, фокус, ақ түс балансы =================
+  var K = SL.camControls;
+  function videoTrack() { return cs.live ? cs.live.stream.getVideoTracks()[0] : null; }
+  function capabilities() {
+    var t = videoTrack();
+    try { return t && t.getCapabilities ? t.getCapabilities() : {}; } catch (e) { return {}; }
+  }
+  function hideControls() { $('#camControls').hidden = true; $('#camExpLock').checked = false; $('#camExposureField').hidden = true; }
+  function showControls() {
+    var caps = capabilities(), features = K.lockable(caps);
+    $('#camControls').hidden = false;
+    $('#camExpLock').disabled = !features.length;
+    msg('#camControlStatus', features.length ? 'Бекіту кадрлар арасында жарықтылық пен түстің өзгермеуіне көмектеседі.'
+      : 'Бұл браузер не камера қолмен бекітуге мүмкіндік бермейді: автоэкспозиция кадрлар арасында өзгеруі мүмкін.');
+  }
+  function lockCamera(on) {
+    var t = videoTrack(), caps = capabilities(), features = K.lockable(caps);
+    if (!t || !features.length) return;
+    var set = on ? K.lockSet(caps, t.getSettings()) : K.unlockSet(caps);
+    $('#camExpLock').checked = on;
+    t.applyConstraints({ advanced: [set] }).then(function () {
+      return new Promise(function (resolve) { setTimeout(resolve, 200); });
+    }).then(function () {
+      if (videoTrack() !== t) return;
+      var s = t.getSettings(), range = K.exposureRange(caps);
+      if (!on) {
+        $('#camExposureField').hidden = true;
+        var back = K.check(s, features, 'continuous');
+        msg('#camControlStatus', back.failed.length ? 'Камера автоматты режимге қайтпады (' + back.failed.join(', ') + '): камераны өшіріп, қайта қосып көріңіз.'
+          : 'Автоматты баптау қайта қосылды.', back.failed.length ? 'bad' : '');
+        return;
+      }
+      var r = K.check(s, features);
+      msg('#camControlStatus', (r.locked.length ? 'Бекітілді: ' + r.locked.join(', ') + '.' : 'Камера бекітуді қабылдамады.') +
+        (r.failed.length && r.locked.length ? ' Бекітілмеді: ' + r.failed.join(', ') + '.' : ''), r.locked.length ? '' : 'bad');
+      $('#camExpLock').checked = r.locked.length > 0;
+      var slider = range && s.exposureMode === 'manual';
+      $('#camExposureField').hidden = !slider;
+      if (slider) {
+        var v = Number.isFinite(s.exposureTime) ? s.exposureTime : range.min;
+        $('#camExposure').value = Math.round(1000 * K.toSlider(v, range));
+        $('#camExposureO').textContent = K.milliseconds(v).toFixed(1) + ' мс';
+      }
+    }).catch(function (e) {
+      $('#camExpLock').checked = !on;
+      msg('#camControlStatus', 'Камера баптауын өзгерту мүмкін болмады (' + (e && e.name || 'қате') + ').', 'bad');
+    });
+  }
+  function setExposure(pos) {
+    var t = videoTrack(), range = K.exposureRange(capabilities());
+    if (!t || !range) return;
+    var v = K.fromSlider(pos, range);
+    $('#camExposureO').textContent = K.milliseconds(v).toFixed(1) + ' мс';
+    t.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: v }] }).catch(function (e) {
+      msg('#camControlStatus', 'Ұстау уақытын өзгерту мүмкін болмады (' + (e && e.name || 'қате') + ').', 'bad');
+    });
   }
 
   // ================= өңдеу =================
@@ -660,6 +722,8 @@
       cs.frozen = !cs.frozen; this.textContent = cs.frozen ? 'Жалғастыру' : 'Қатыру';
       if (!cs.frozen) { cs.lin = null; cs.acc = null; }
     });
+    $('#camExpLock').addEventListener('change', function () { lockCamera(this.checked); });
+    $('#camExposure').addEventListener('input', function () { setExposure(this.value / 1000); });
     $('#camAverage').addEventListener('click', doAverage);
     $('#camDark').addEventListener('click', doDark);
     $('#camDarkClear').addEventListener('click', function () {

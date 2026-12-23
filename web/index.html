@@ -232,6 +232,12 @@
                 <button class="btn small" id="camDark" type="button">Қараңғы кадрды алу</button>
                 <button class="btn small ghost" id="camDarkClear" type="button" hidden>Алып тастау</button>
               </div>
+              <div id="camControls" hidden>
+                <label class="hint"><input id="camExpLock" type="checkbox"> Экспозиция мен фокусты бекіту</label>
+                <div class="ctl" id="camExposureField" hidden><label for="camExposure">Ұстау уақыты</label><output id="camExposureO"></output>
+                  <input id="camExposure" type="range" min="0" max="1000" step="1"></div>
+                <p class="hint" id="camControlStatus" role="status" style="margin:6px 0 0"></p>
+              </div>
               <p class="hint" id="camPrecisionStatus" role="status" style="margin:8px 0 0">Орташалау кездейсоқ шуды азайтады. Қараңғы кадр (жарық көзі жабық) фон мен шағылыстарды алып тастайды: файлмен жұмыс істегенде алдымен жабық күйде түсірілген суретті жүктеп, «Қараңғы кадрды алу» басыңыз.</p>
             </div>
             <div class="sec">
@@ -502,6 +508,7 @@
 <script src="js/camera.js"></script>
 <script src="js/camsim.js"></script>
 <script src="js/calibration.js"></script>
+<script src="js/camera-controls.js"></script>
 <script src="js/measurements.js"></script>
 <script src="js/spectrum-confidence.js"></script>
 <script src="js/lab-analysis.js"></script>
