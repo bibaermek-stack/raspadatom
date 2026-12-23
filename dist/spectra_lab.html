@@ -74,6 +74,11 @@ button, label.btn { touch-action: manipulation; }
 .top .sub { color: var(--muted); font-size: 13px; }
 .top .sub b { color: var(--fg); font-weight: 600; }
 .top-btn { margin-left: auto; }
+.color-top { display: flex; gap: 12px; align-items: center; }
+.swatch { width: 62px; height: 62px; flex: 0 0 auto; border-radius: 10px; border: 1px solid var(--line-strong); background: #000; }
+.color-info { display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+.color-info b { color: var(--fg); font-weight: 600; }
+#cieCanvas { display: block; width: 100%; max-width: 320px; aspect-ratio: 8 / 9; margin: 10px auto 6px; border-radius: 6px; }
 .share-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 0 12px 8px; }
 .share-box input { flex: 1 1 220px; min-width: 0; padding: 4px 8px; font: 12px var(--font-mono); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); }
 
@@ -444,6 +449,18 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       <section class="panel" aria-labelledby="h-lev">
         <header><h2 id="h-lev">Деңгейлер диаграммасы</h2><span class="hint grow" id="levHint"></span></header>
         <canvas id="levels" aria-label="Энергия деңгейлері"></canvas>
+      </section>
+
+      <section class="panel" aria-labelledby="h-color">
+        <header><h2 id="h-color">Көрінетін түс</h2><span class="hint grow">CIE 1931</span></header>
+        <div class="body">
+          <div class="color-top">
+            <div class="swatch" id="colorSwatch" role="img" aria-label="Спектрдің көрінетін түсі"></div>
+            <div class="color-info" id="colorInfo" aria-live="polite"></div>
+          </div>
+          <canvas id="cieCanvas" role="img" aria-label="xy түстілік диаграммасындағы спектр түсінің орны"></canvas>
+          <p class="hint">LTE моделі бойынша есептелген; нақты шамда сызықтардың қатынасы басқаша болуы мүмкін. УК мен ИҚ көзге көрінбейді.</p>
+        </div>
       </section>
     </div>
   </main>
@@ -973,6 +990,200 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     wlToIndex: function (w) { return (w - LO) / DX; }, indexToWl: function (i) { return LO + i * DX; }
   };
 });
+
+</script>
+<script>
+/* js/color.js */
+/* Спектрдің көрінетін түсі (CIE 1931 2° бақылаушысы).
+   x̄, ȳ, z̄ — Wyman, Sloan, Shirley, «Simple Analytic Approximations to the CIE XYZ Color Matching Functions»,
+   JCGT 2(2), 2013, Listing 1 (көпбөлікті Гаусс жуықтауы). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else { root.SL = root.SL || {}; root.SL.color = factory(); }
+})(typeof window !== 'undefined' ? window : globalThis, function () {
+  'use strict';
+
+  var VIS_LO = 380, VIS_HI = 780;
+  var WHITE = { x: 0.3127, y: 0.3290 };          // D65
+
+  function lobe(w, mu, below, above) { var t = (w - mu) * (w < mu ? below : above); return Math.exp(-0.5 * t * t); }
+  function cmf(w) {
+    var x = 0.362 * lobe(w, 442.0, 0.0624, 0.0374) + 1.056 * lobe(w, 599.8, 0.0264, 0.0323) - 0.065 * lobe(w, 501.1, 0.0490, 0.0382);
+    var y = 0.821 * lobe(w, 568.8, 0.0213, 0.0247) + 0.286 * lobe(w, 530.9, 0.0613, 0.0322);
+    var z = 1.217 * lobe(w, 437.0, 0.0845, 0.0278) + 0.681 * lobe(w, 459.0, 0.0385, 0.0725);
+    // Жуықтау спектрдің шетінде қатынасты бұзады (мыс. 700 нм-де x, y ≈ 0.57, 0.43 болып шығады),
+    // сондықтан онда CIE 1931 кестелік түстілігі қолданылады: ұзын шетте (0.726, 0.274), қысқада (0.173, 0.005).
+    if (w > 645) return [x, x * 0.3774, 0];
+    if (w < 420) return [z * 0.210, z * 0.0061, z];
+    return [x, y, z];
+  }
+
+  // spec[i] — λ = lo + i·dx нүктесіндегі қуат. Тек 380–780 нм бөлігі есепке алынады.
+  function xyz(spec, lo, dx) {
+    var X = 0, Y = 0, Z = 0;
+    for (var i = 0; i < spec.length; i++) {
+      var w = lo + i * dx;
+      if (w < VIS_LO || w > VIS_HI || !(spec[i] > 0)) continue;
+      var c = cmf(w);
+      X += spec[i] * c[0] * dx; Y += spec[i] * c[1] * dx; Z += spec[i] * c[2] * dx;
+    }
+    return [X, Y, Z];
+  }
+  function toXY(v) { var s = v[0] + v[1] + v[2]; return s > 0 ? { x: v[0] / s, y: v[1] / s } : null; }
+
+  function gamma(c) { return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; }
+  // XYZ -> экранда көрсетуге болатын sRGB (0..1). Жарықтық ең үлкен арна = 1 болатындай келтіріледі;
+  // экран гаммасынан тыс түс ақ қосып қанықсыздандырылады (басым толқын ұзындығы сақталады).
+  function toSRGB(v) {
+    var X = v[0], Y = v[1], Z = v[2];
+    var rgb = [
+      3.2406 * X - 1.5372 * Y - 0.4986 * Z,
+      -0.9689 * X + 1.8758 * Y + 0.0415 * Z,
+      0.0557 * X - 0.2040 * Y + 1.0570 * Z
+    ];
+    var low = Math.min(rgb[0], rgb[1], rgb[2]);
+    if (low < 0) rgb = rgb.map(function (c) { return c - low; });
+    var high = Math.max(rgb[0], rgb[1], rgb[2]);
+    if (!(high > 0)) return [0, 0, 0];
+    return rgb.map(function (c) { return gamma(c / high); });
+  }
+
+  var LOCUS = (function () {
+    var out = [];
+    for (var w = VIS_LO; w <= 700; w += 1) {
+      var c = cmf(w), s = c[0] + c[1] + c[2];
+      out.push({ wl: w, x: c[0] / s, y: c[1] / s });
+    }
+    return out;
+  })();
+
+  // ақ нүктеден (dx, dy) бағытымен шыққан сәуленің [a, b] кесіндісімен қиылысуы: {t, u} немесе null
+  function hit(dx, dy, a, b) {
+    var ex = b.x - a.x, ey = b.y - a.y, den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-12) return null;
+    var ax = a.x - WHITE.x, ay = a.y - WHITE.y;
+    var t = (ax * ey - ay * ex) / den, u = (ax * dy - ay * dx) / den;
+    return t > 0 && u >= 0 && u <= 1 ? { t: t, u: u } : null;
+  }
+  function cast(dx, dy) {
+    var best = null;
+    for (var i = 1; i < LOCUS.length; i++) {
+      var h = hit(dx, dy, LOCUS[i - 1], LOCUS[i]);
+      if (h && (!best || h.t > best.t)) best = { t: h.t, wl: LOCUS[i - 1].wl + h.u * (LOCUS[i].wl - LOCUS[i - 1].wl) };
+    }
+    if (best) return best;
+    var p = hit(dx, dy, LOCUS[LOCUS.length - 1], LOCUS[0]);      // күлгін сызық
+    return p ? { t: p.t, purple: true } : null;
+  }
+  // {wl, purity, purple}: purple болса wl — қосымша (complementary) толқын ұзындығы. Ақ түсте null.
+  function dominant(xy) {
+    var dx = xy.x - WHITE.x, dy = xy.y - WHITE.y;
+    if (Math.hypot(dx, dy) < 0.005) return null;
+    var h = cast(dx, dy);
+    if (!h) return null;
+    var purity = Math.min(1, 1 / h.t);
+    if (!h.purple) return { wl: h.wl, purity: purity, purple: false };
+    var back = cast(-dx, -dy);
+    return back && !back.purple ? { wl: back.wl, purity: purity, purple: true } : null;
+  }
+
+  function css(rgb) { return 'rgb(' + rgb.map(function (c) { return Math.round(c * 255); }).join(',') + ')'; }
+
+  // spec -> түстің толық сипаттамасы; көрінетін жарық жоқ болса null
+  function describe(spec, lo, dx) {
+    var v = xyz(spec, lo, dx), xy = toXY(v);
+    var total = 0; for (var i = 0; i < spec.length; i++) total += spec[i] > 0 ? spec[i] * dx : 0;
+    if (!xy || !(v[1] > 1e-4 * total)) return null;
+    var rgb = toSRGB(v);
+    return { XYZ: v, x: xy.x, y: xy.y, rgb: rgb, css: css(rgb), dominant: dominant(xy) };
+  }
+
+  return { VIS_LO: VIS_LO, VIS_HI: VIS_HI, WHITE: WHITE, LOCUS: LOCUS, cmf: cmf, xyz: xyz, toXY: toXY, toSRGB: toSRGB, dominant: dominant, describe: describe, css: css };
+});
+
+</script>
+<script>
+/* js/color-view.js */
+/* xy түстілік диаграммасы: спектрлік қисық, D65, спектр түсінің орны мен басым толқын ұзындығы. */
+(function () {
+  'use strict';
+  var SL = window.SL, C = SL.color;
+  var XMAX = 0.8, YMAX = 0.9, ML = 26, MR = 8, MT = 8, MB = 20;
+  var fill = null;   // кэш: түсті толтыру (тек өлшем өзгергенде қайта есептеледі)
+
+  function colourFill(w, h) {
+    if (fill && fill.width === w && fill.height === h) return fill;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var ctx = cv.getContext('2d'), img = ctx.createImageData(w, h), d = img.data;
+    for (var py = 0; py < h; py++) {
+      var y = Math.max((1 - (py + 0.5) / h) * YMAX, 1e-3);
+      for (var px = 0; px < w; px++) {
+        var x = (px + 0.5) / w * XMAX, rgb = C.toSRGB([x / y, 1, (1 - x - y) / y]), o = (py * w + px) * 4;
+        d[o] = rgb[0] * 255; d[o + 1] = rgb[1] * 255; d[o + 2] = rgb[2] * 255; d[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    fill = cv;
+    return cv;
+  }
+
+  // f — app.js fit() нәтижесі; info — color.describe() немесе null; th — {bg, grid, axis, fg}
+  function draw(f, info, th) {
+    var ctx = f.ctx, W = f.w, H = f.h, pw = W - ML - MR, ph = H - MT - MB;
+    function X(x) { return ML + x / XMAX * pw; }
+    function Y(y) { return MT + (1 - y / YMAX) * ph; }
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace'; ctx.lineWidth = 1;
+    ctx.strokeStyle = th.grid; ctx.fillStyle = th.axis;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    [0, 0.2, 0.4, 0.6, 0.8].forEach(function (v) {
+      ctx.beginPath(); ctx.moveTo(X(v), MT); ctx.lineTo(X(v), MT + ph); ctx.stroke();
+      ctx.fillText(v.toFixed(1), X(v), MT + ph + 5);
+    });
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    [0, 0.2, 0.4, 0.6, 0.8].forEach(function (v) {
+      ctx.beginPath(); ctx.moveTo(ML, Y(v)); ctx.lineTo(W - MR, Y(v)); ctx.stroke();
+      ctx.fillText(v.toFixed(1), ML - 4, Y(v));
+    });
+
+    function outline() {
+      ctx.beginPath();
+      C.LOCUS.forEach(function (p, i) { if (i) ctx.lineTo(X(p.x), Y(p.y)); else ctx.moveTo(X(p.x), Y(p.y)); });
+      ctx.closePath();
+    }
+    ctx.save(); outline(); ctx.clip();
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(colourFill(Math.round(pw), Math.round(ph)), ML, MT, pw, ph);
+    ctx.restore();
+    outline(); ctx.strokeStyle = th.axis; ctx.stroke();
+
+    ctx.fillStyle = th.axis; ctx.textBaseline = 'middle';
+    [460, 490, 520, 560, 600, 700].forEach(function (wl) {
+      var p = C.LOCUS[wl - C.LOCUS[0].wl], left = p.x < 0.3;
+      ctx.textAlign = left ? 'right' : 'left';
+      var lx = X(p.x) + (left ? -5 : 5), ly = Y(p.y) + (wl === 520 ? -6 : 0);
+      ctx.fillText(String(wl), lx, ly);
+      ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 1.5, 0, 2 * Math.PI); ctx.fill();
+    });
+
+    var wx = X(C.WHITE.x), wy = Y(C.WHITE.y);
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#000000';
+    ctx.beginPath(); ctx.arc(wx, wy, 3, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    if (!info) return;
+    var d = info.dominant;
+    if (d && !d.purple) {
+      var q = C.LOCUS[Math.round(d.wl) - C.LOCUS[0].wl];
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = th.fg;
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(X(q.x), Y(q.y)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    var px = X(info.x), py = Y(info.y);
+    ctx.beginPath(); ctx.arc(px, py, 7, 0, 2 * Math.PI); ctx.fillStyle = info.css; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 8.5, 0, 2 * Math.PI); ctx.lineWidth = 1; ctx.strokeStyle = '#000000'; ctx.stroke();
+  }
+
+  SL.colorView = { draw: draw };
+})();
 
 </script>
 <script>
@@ -4612,6 +4823,26 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     $('#levHint').textContent = sname(state.tr.sp) + ': ' + state.tr.sp.levels.length + ' деңгей · ' + state.tr.sp.wl.length + ' сызық';
   }
 
+  // ================= көрінетін түс =================
+  function updateColor() {
+    cache.color = SL.color.describe(cache.obs, P.LO, P.DX);
+    var info = cache.color, box = $('#colorInfo'), sw = $('#colorSwatch');
+    sw.style.background = info ? info.css : '#000';
+    if (!info) html(box, '<span>Көрінетін жарық жоқ дерлік (сызықтар УК не ИҚ аймағында)</span>');
+    else {
+      var d = info.dominant, rows = ['<span>x = <b class="num">' + info.x.toFixed(3) + '</b>, y = <b class="num">' + info.y.toFixed(3) + '</b></span>'];
+      if (!d) rows.push('<span><b>Ақ түске жақын</b></span>');
+      else rows.push('<span>' + (d.purple ? 'Қосымша толқын (күлгін реңк)' : 'Басым толқын') + ': <b class="num">' + Math.round(d.wl) + ' нм</b></span>',
+        '<span>Қанықтығы: <b class="num">' + Math.round(d.purity * 100) + ' %</b></span>');
+      html(box, rows.join(''));
+    }
+    drawColor();
+  }
+  function drawColor() {
+    var f = fit($('#cieCanvas'));
+    if (f) SL.colorView.draw(f, cache.color, { bg: css('--graph-bg'), grid: css('--graph-grid'), axis: css('--graph-axis'), fg: css('--fg') });
+  }
+
   // ================= 3D сахналарын жаңарту =================
   function updateBench() {
     var truth = truthSel(), rays = [], em = state.mode === 'emission';
@@ -4773,13 +5004,13 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
   // ================= жаңарту тізбегі =================
   var rafPending = false;
-  function redrawSoon() { if (rafPending) return; rafPending = true; requestAnimationFrame(function () { rafPending = false; drawStrip(); drawGraph(); drawLevels(); }); }
+  function redrawSoon() { if (rafPending) return; rafPending = true; requestAnimationFrame(function () { rafPending = false; drawStrip(); drawGraph(); drawLevels(); drawColor(); }); }
 
   function refreshSpectrum(keepTr) {
     $('#shareBox').hidden = true;
     compute(); buildRefLines();
     if (!keepTr) ensureTransition();
-    renderTable(); drawStrip(); drawGraph(); updateBench(); runAI();
+    renderTable(); drawStrip(); drawGraph(); updateColor(); updateBench(); runAI();
   }
   function refreshAll() {
     syncControls(); renderBanner();
@@ -4787,7 +5018,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     if (state.tr && !state.sel.some(function (s) { return s.name === state.tr.sp.name; })) state.tr = null;
     if (!state.tr) defaultTransition(); else { renderTransition(); atom.setTransition(state.tr.sp, state.tr.i, state.mode); drawLevels(); }
     atom.setMode(state.mode);
-    renderTable(); drawStrip(); drawGraph(); updateBench(); runAI();
+    renderTable(); drawStrip(); drawGraph(); updateColor(); updateBench(); runAI();
   }
 
   function toggleSpecies(name) {

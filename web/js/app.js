@@ -315,6 +315,26 @@
     $('#levHint').textContent = sname(state.tr.sp) + ': ' + state.tr.sp.levels.length + ' деңгей · ' + state.tr.sp.wl.length + ' сызық';
   }
 
+  // ================= көрінетін түс =================
+  function updateColor() {
+    cache.color = SL.color.describe(cache.obs, P.LO, P.DX);
+    var info = cache.color, box = $('#colorInfo'), sw = $('#colorSwatch');
+    sw.style.background = info ? info.css : '#000';
+    if (!info) html(box, '<span>Көрінетін жарық жоқ дерлік (сызықтар УК не ИҚ аймағында)</span>');
+    else {
+      var d = info.dominant, rows = ['<span>x = <b class="num">' + info.x.toFixed(3) + '</b>, y = <b class="num">' + info.y.toFixed(3) + '</b></span>'];
+      if (!d) rows.push('<span><b>Ақ түске жақын</b></span>');
+      else rows.push('<span>' + (d.purple ? 'Қосымша толқын (күлгін реңк)' : 'Басым толқын') + ': <b class="num">' + Math.round(d.wl) + ' нм</b></span>',
+        '<span>Қанықтығы: <b class="num">' + Math.round(d.purity * 100) + ' %</b></span>');
+      html(box, rows.join(''));
+    }
+    drawColor();
+  }
+  function drawColor() {
+    var f = fit($('#cieCanvas'));
+    if (f) SL.colorView.draw(f, cache.color, { bg: css('--graph-bg'), grid: css('--graph-grid'), axis: css('--graph-axis'), fg: css('--fg') });
+  }
+
   // ================= 3D сахналарын жаңарту =================
   function updateBench() {
     var truth = truthSel(), rays = [], em = state.mode === 'emission';
@@ -476,13 +496,13 @@
 
   // ================= жаңарту тізбегі =================
   var rafPending = false;
-  function redrawSoon() { if (rafPending) return; rafPending = true; requestAnimationFrame(function () { rafPending = false; drawStrip(); drawGraph(); drawLevels(); }); }
+  function redrawSoon() { if (rafPending) return; rafPending = true; requestAnimationFrame(function () { rafPending = false; drawStrip(); drawGraph(); drawLevels(); drawColor(); }); }
 
   function refreshSpectrum(keepTr) {
     $('#shareBox').hidden = true;
     compute(); buildRefLines();
     if (!keepTr) ensureTransition();
-    renderTable(); drawStrip(); drawGraph(); updateBench(); runAI();
+    renderTable(); drawStrip(); drawGraph(); updateColor(); updateBench(); runAI();
   }
   function refreshAll() {
     syncControls(); renderBanner();
@@ -490,7 +510,7 @@
     if (state.tr && !state.sel.some(function (s) { return s.name === state.tr.sp.name; })) state.tr = null;
     if (!state.tr) defaultTransition(); else { renderTransition(); atom.setTransition(state.tr.sp, state.tr.i, state.mode); drawLevels(); }
     atom.setMode(state.mode);
-    renderTable(); drawStrip(); drawGraph(); updateBench(); runAI();
+    renderTable(); drawStrip(); drawGraph(); updateColor(); updateBench(); runAI();
   }
 
   function toggleSpecies(name) {

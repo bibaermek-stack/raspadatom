@@ -158,6 +158,18 @@
         <header><h2 id="h-lev">Деңгейлер диаграммасы</h2><span class="hint grow" id="levHint"></span></header>
         <canvas id="levels" aria-label="Энергия деңгейлері"></canvas>
       </section>
+
+      <section class="panel" aria-labelledby="h-color">
+        <header><h2 id="h-color">Көрінетін түс</h2><span class="hint grow">CIE 1931</span></header>
+        <div class="body">
+          <div class="color-top">
+            <div class="swatch" id="colorSwatch" role="img" aria-label="Спектрдің көрінетін түсі"></div>
+            <div class="color-info" id="colorInfo" aria-live="polite"></div>
+          </div>
+          <canvas id="cieCanvas" role="img" aria-label="xy түстілік диаграммасындағы спектр түсінің орны"></canvas>
+          <p class="hint">LTE моделі бойынша есептелген; нақты шамда сызықтардың қатынасы басқаша болуы мүмкін. УК мен ИҚ көзге көрінбейді.</p>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -348,6 +360,8 @@
 <script src="data/model_cam.js"></script>
 <script src="js/theme.js"></script>
 <script src="js/physics.js"></script>
+<script src="js/color.js"></script>
+<script src="js/color-view.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/engine3d.js"></script>
 <script src="js/atomscene.js"></script>
