@@ -388,7 +388,19 @@
         </div>
         <p id="measurementStatus" class="hint" role="status"></p>
         <p id="measurementSummary" class="hint"></p>
+        <div class="process-controls" role="group" aria-label="Спектрді өңдеу">
+          <label class="hint check"><input id="measurementBaseline" type="checkbox"> Фонды алып тастау (SNIP)</label>
+          <label class="field">Фон терезесі, нм <input id="measurementBaselineNm" type="number" min="1" max="100" step="1" value="10"></label>
+          <label class="field">Тегістеу <select id="measurementSmooth">
+            <option value="0">жоқ</option><option value="5">Савицкий–Голей, 5 нүкте</option><option value="9">9 нүкте</option>
+            <option value="15">15 нүкте</option><option value="25">25 нүкте</option></select></label>
+          <label class="field">Шың шегі <select id="measurementPeakMin">
+            <option value="0.01">1 %</option><option value="0.02" selected>2 %</option><option value="0.05">5 %</option><option value="0.1">10 %</option></select></label>
+          <label class="field">NIST сәйкестігі, ± нм <select id="measurementPeakTol">
+            <option value="0.2">0.2</option><option value="0.5" selected>0.5</option><option value="1">1</option><option value="2">2</option></select></label>
+        </div>
         <canvas id="measurementGraph" role="img" aria-label="Таңдалған спектр мен салыстыру спектрінің графигі" aria-describedby="measurementSummary"></canvas>
+        <div id="measurementPeaks"></div>
         <div id="measurementAnalysis" aria-live="polite"></div>
       </div>
     </section>
@@ -431,9 +443,11 @@
 <script src="js/lab-analysis.js"></script>
 <script src="js/boltzmann.js"></script>
 <script src="js/boltzmann-view.js"></script>
+<script src="js/reference.js"></script>
+<script src="js/processing.js"></script>
+<script src="js/peaks-view.js"></script>
 <script src="js/measurement-panel.js"></script>
 <script src="js/share.js"></script>
-<script src="js/reference.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/app.js"></script>
 <script src="js/reference-view.js"></script>

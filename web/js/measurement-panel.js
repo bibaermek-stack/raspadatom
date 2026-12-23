@@ -5,7 +5,7 @@
   const { SL, SL_MEASUREMENTS: measurements, SL_DATA, SL_MODEL, SL_MODEL_CAM } = window;
   const elements = {};
   for (const name of ['Name', 'File', 'Save', 'Export', 'History', 'Compare', 'Open', 'Remove',
-    'Status', 'Graph', 'Summary', 'Analysis']) {
+    'Status', 'Graph', 'Summary', 'Analysis', 'Peaks', 'Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol']) {
     elements[name] = document.getElementById('measurement' + name);
   }
 
@@ -29,6 +29,29 @@
   let analysis;
   let plot;
   let importRequest = 0;
+  const processed = new WeakMap();
+  const SHOWN_PEAKS = 30;
+
+  function options() {
+    const width = Number(elements.BaselineNm.value);
+    return {
+      smooth: Number(elements.Smooth.value),
+      baseline: elements.Baseline.checked ? Math.min(100, Math.max(1, width || 10)) : 0,
+      minRel: Number(elements.PeakMin.value)
+    };
+  }
+
+  // тегістеу, фон және шыңдар: параметрлер өзгермесе, қайта есептелмейді
+  function process(snapshot) {
+    const opts = options();
+    const key = JSON.stringify(opts);
+    let hit = processed.get(snapshot);
+    if (!hit || hit.key !== key) {
+      hit = { key, result: SL.processing.analyse(snapshot.wavelengths, snapshot.intensity, opts) };
+      processed.set(snapshot, hit);
+    }
+    return hit.result;
+  }
 
   function status(message, error = false) {
     elements.Status.textContent = message;
@@ -120,15 +143,20 @@
     if (right <= left || bottom <= top) return;
     const x = wavelength => left + (wavelength - low) / (high - low) * (right - left);
     const y = value => bottom - (value + (signed ? 1 : 0)) / (signed ? 2 : 1) * (bottom - top);
+    const opts = options();
+    const changed = opts.smooth > 0 || opts.baseline > 0;
 
     ctx.font = '11px system-ui, sans-serif';
     ctx.strokeStyle = color('--graph-grid');
     ctx.fillStyle = color('--graph-axis');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const ticks = Math.max(2, Math.floor((right - left) / 72));
-    for (let i = 0; i <= ticks; i++) {
-      const wavelength = low + (high - low) * i / ticks;
+    // «дөңгелек» бөліктер: 1, 2, 5 × 10ⁿ нм
+    const span = (high - low) / Math.max(2, Math.floor((right - left) / 64));
+    const magnitude = Math.pow(10, Math.floor(Math.log10(span)));
+    const step = magnitude * [1, 2, 5, 10].find(m => m * magnitude >= span);
+    for (let i = Math.ceil(low / step); i * step <= high + 1e-9; i++) {
+      const wavelength = i * step;
       const px = x(wavelength);
       ctx.beginPath();
       ctx.moveTo(px, top);
@@ -152,27 +180,69 @@
     ctx.beginPath();
     ctx.rect(left - 2, top - 2, right - left + 4, bottom - top + 4);
     ctx.clip();
+    // бір ғана ось: бәрі шикі спектрдің ең үлкен мәніне бөлінеді (өңделген = шикі − фон)
+    function trace(wavelengths, values, scale) {
+      ctx.beginPath();
+      for (let i = 0; i < wavelengths.length; i++) {
+        const px = x(wavelengths[i]);
+        const py = y(values[i] / scale);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     curves.forEach((curve, index) => {
       const scale = curve.intensity.reduce((max, value) => Math.max(max, Math.abs(value)), 0) || 1;
+      const result = process(curve);
+      if (changed && !index) {
+        ctx.save();
+        ctx.globalAlpha = 0.4;
+        ctx.strokeStyle = color('--graph-axis');
+        ctx.lineWidth = 1;
+        ctx.setLineDash([]);
+        trace(curve.wavelengths, curve.intensity, scale);
+        if (result.baseline) {
+          ctx.globalAlpha = 0.9;
+          ctx.setLineDash([2, 3]);
+          trace(curve.wavelengths, result.baseline, scale);
+        }
+        ctx.restore();
+      }
       ctx.strokeStyle = ctx.fillStyle = color(index ? '--focus' : '--graph-curve');
       ctx.lineWidth = 1.6;
       ctx.setLineDash(index ? [6, 4] : []);
-      ctx.beginPath();
-      curve.wavelengths.forEach((wavelength, i) => {
-        const px = x(wavelength);
-        const py = y(curve.intensity[i] / scale);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.stroke();
-      for (const peak of curve.peaks) {
-        const py = y(Math.max(-1, Math.min(1, peak.intensity / scale)));
-        ctx.beginPath();
-        ctx.arc(x(peak.wavelength), py, 2.5, 0, 2 * Math.PI);
-        ctx.fill();
-      }
+      trace(curve.wavelengths, result.signal, scale);
     });
     ctx.restore();
+
+    // белсенді спектрдің шыңдары: нөмірлері төмендегі кестемен бірдей
+    const scale = active.intensity.reduce((max, value) => Math.max(max, Math.abs(value)), 0) || 1;
+    ctx.setLineDash([]);
+    ctx.fillStyle = color('--accent');
+    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    const labels = [];
+    SL.processing.strongest(process(active).peaks, SHOWN_PEAKS).forEach((peak, k) => {
+      const px = x(peak.wl);
+      const py = y(Math.min(1, peak.value / scale));
+      ctx.beginPath();
+      ctx.moveTo(px, py - 2);
+      ctx.lineTo(px - 3, py - 7);
+      ctx.lineTo(px + 3, py - 7);
+      ctx.fill();
+      const text = String(k + 1);
+      const w = ctx.measureText(text).width + 3;
+      // жақын шыңдардың нөмірлері бірінің үстіне бірі жазылмасын
+      for (const lift of [0, 11, 22]) {
+        const ly = Math.max(top + 9, py - 8 - lift);
+        if (!labels.some(l => Math.abs(l.x - px) < (l.w + w) / 2 && Math.abs(l.y - ly) < 10)) {
+          labels.push({ x: px, y: ly, w });
+          ctx.fillText(text, px, ly);
+          break;
+        }
+      }
+    });
   }
 
   // 200–900 нм-нің көп бөлігі өлшенген болса — зертхана моделі, әйтпесе камера моделі (380–780 нм).
@@ -241,10 +311,45 @@
     }
   }
 
+  function saveText(text, filename) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function fileName(name) {
+    return name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'spectrum';
+  }
+
+  function renderPeaks() {
+    elements.Peaks.replaceChildren();
+    if (!active) return;
+    const result = process(active);
+    const tol = Number(elements.PeakTol.value);
+    const rows = SL.processing.strongest(result.peaks, SHOWN_PEAKS).map(peak => ({
+      peak, candidates: SL.processing.candidates(peak.wl, SL_DATA.species, tol, 8000)
+    }));
+    const snapshot = active;
+    elements.Peaks.append(SL.peaksView.render({
+      rows,
+      total: result.peaks.length,
+      onPeaksCSV: () => saveText(SL.processing.peaksCSV(rows), fileName(snapshot.name) + '_peaks.csv'),
+      onSpectrumCSV: () => saveText(SL.processing.spectrumCSV(snapshot.wavelengths, snapshot.intensity, result.signal, result.baseline),
+        fileName(snapshot.name) + '_processed.csv'),
+      onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i })
+    }));
+  }
+
   function render() {
     updateButtons();
     plot = null;
     draw();
+    renderPeaks();
     displayAnalysis();
   }
 
@@ -261,14 +366,7 @@
   }));
   elements.Export.addEventListener('click', () => attempt(() => {
     const snapshot = nameSnapshot();
-    const url = URL.createObjectURL(new Blob([measurements.toCSV(snapshot)], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = (snapshot.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'spectrum') + '.csv';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveText(measurements.toCSV(snapshot), fileName(snapshot.name) + '.csv');
     status('CSV файлы жүктелуде.');
   }));
   elements.Open.addEventListener('click', () => attempt(() => {
@@ -286,6 +384,9 @@
   }));
   elements.History.addEventListener('change', updateButtons);
   elements.Compare.addEventListener('change', draw);
+  for (const name of ['Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol']) {
+    elements[name].addEventListener('change', () => { draw(); renderPeaks(); });
+  }
   elements.File.addEventListener('change', async () => {
     const file = elements.File.files[0];
     elements.File.value = '';

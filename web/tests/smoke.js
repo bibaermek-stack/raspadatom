@@ -35,6 +35,14 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     // көлденең скролл болмауы керек
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     check(over <= 1, name + ': көлденең скролл ' + over + 'px');
+    const clipped = await page.evaluate(() => {
+      const s = document.getElementById('viewSeg').getBoundingClientRect();
+      return [...document.querySelectorAll('#viewSeg button')].filter(b => {
+        const r = b.getBoundingClientRect();
+        return r.right > s.right + 1 || r.bottom > s.bottom + 1;
+      }).length;
+    });
+    check(clipped === 0, name + ': қойындылар қиылып қалды: ' + clipped);
     // кенептер бос емес
     const painted = await page.evaluate(() => ['strip', 'graph', 'levels', 'atomCanvas'].map(id => {
       const c = document.getElementById(id), x = c.getContext('2d'); const d = x.getImageData(0, 0, c.width, c.height).data;
@@ -165,6 +173,17 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       await page.waitForFunction(() => /зертхана моделімен.*Сызықтармен қолдау тапқан түрлер:.*Ca II/.test(document.querySelector('#measurementAnalysis').textContent));
       await page.selectOption('#measurementCompare', saved);
       assert.match(await page.textContent('#measurementSummary'), /Үзік сызық.*Лаборатория үлгісі/);
+      // өңдеу: фон, тегістеу, шыңдар кестесі, CSV және үміткерден зертханаға өту
+      await page.check('#measurementBaseline');
+      await page.selectOption('#measurementSmooth', '9');
+      assert.match(await page.locator('#measurementPeaks tbody').textContent(), /Ca II 393\.37/);
+      const peakCsv = page.waitForEvent('download');
+      await page.click('#measurementPeaks button:has-text("Шыңдар CSV")');
+      assert.match(fs.readFileSync(await (await peakCsv).path(), 'utf8'), /^peak_nm,rel_height/);
+      await page.click('#measurementPeaks .chip:has-text("Ca II 393.37")');
+      await page.waitForTimeout(250);
+      assert.equal(await page.evaluate(() => window.__SL.state.sel.map(s => s.name).join()), 'Ca II');
+      await page.click('[data-view=measure]');
       const download = page.waitForEvent('download');
       await page.click('#measurementExport');
       assert.match(fs.readFileSync(await (await download).path(), 'utf8'), /^wavelength_nm,intensity,peak/);
@@ -174,6 +193,12 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       assert.equal(await page.inputValue('#measurementName'), 'Лаборатория үлгісі');
       await page.click('#measurementRemove');
       assert.equal(await page.locator('#measurementHistory option').count(), 1);
+    } else {
+      await page.click('#labCapture');
+      await page.check('#measurementBaseline');
+      check(await page.locator('#measurementPeaks tbody tr').count() > 0, name + ': шыңдар кестесі бос');
+      const overPeaks = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(overPeaks <= 1, name + ': шыңдар: көлденең скролл ' + overPeaks + 'px');
     }
     check(errs.length === 0, name + ': консоль қателері: ' + errs.slice(0, 3).join(' | '));
     await page.close();

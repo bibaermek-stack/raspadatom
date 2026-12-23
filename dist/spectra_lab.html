@@ -109,6 +109,22 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .quiz-opt .num { color: var(--muted); margin-right: 6px; }
 .quiz-opt.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 18%, var(--panel-2)); }
 .quiz-opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 18%, var(--panel-2)); }
+.process-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; margin-bottom: 8px; }
+.process-controls .field { margin: 0; }
+.process-controls .field input[type="number"] { width: 90px; }
+.process-controls .check { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
+.peaks { margin-top: 12px; }
+.peaks h3 { margin: 0; font-size: 13px; }
+.peaks-wrap { max-height: 360px; overflow: auto; margin-top: 6px; }
+.peaks-wrap thead th { position: sticky; top: 0; background: var(--panel); }
+.peaks-wrap table.lines tr { cursor: default; }
+.peak-cands { white-space: normal !important; }
+.peak-cands .chip { margin: 1px 4px 1px 0; }
+@media (max-width: 640px) {
+  #viewSeg { display: flex; flex-wrap: wrap; width: 100%; gap: 1px; background: var(--line-strong); }
+  #viewSeg button { flex: 1 1 30%; border: 0; background: var(--panel-2); }
+  #viewSeg button[aria-pressed="true"] { background: var(--accent); }
+}
 .share-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 0 12px 8px; }
 .share-box input { flex: 1 1 220px; min-width: 0; padding: 4px 8px; font: 12px var(--font-mono); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); }
 
@@ -325,7 +341,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
+  .graph-tools .btn, .top-btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .process-controls select, .process-controls input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }
 
@@ -710,7 +726,19 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
         </div>
         <p id="measurementStatus" class="hint" role="status"></p>
         <p id="measurementSummary" class="hint"></p>
+        <div class="process-controls" role="group" aria-label="Спектрді өңдеу">
+          <label class="hint check"><input id="measurementBaseline" type="checkbox"> Фонды алып тастау (SNIP)</label>
+          <label class="field">Фон терезесі, нм <input id="measurementBaselineNm" type="number" min="1" max="100" step="1" value="10"></label>
+          <label class="field">Тегістеу <select id="measurementSmooth">
+            <option value="0">жоқ</option><option value="5">Савицкий–Голей, 5 нүкте</option><option value="9">9 нүкте</option>
+            <option value="15">15 нүкте</option><option value="25">25 нүкте</option></select></label>
+          <label class="field">Шың шегі <select id="measurementPeakMin">
+            <option value="0.01">1 %</option><option value="0.02" selected>2 %</option><option value="0.05">5 %</option><option value="0.1">10 %</option></select></label>
+          <label class="field">NIST сәйкестігі, ± нм <select id="measurementPeakTol">
+            <option value="0.2">0.2</option><option value="0.5" selected>0.5</option><option value="1">1</option><option value="2">2</option></select></label>
+        </div>
         <canvas id="measurementGraph" role="img" aria-label="Таңдалған спектр мен салыстыру спектрінің графигі" aria-describedby="measurementSummary"></canvas>
+        <div id="measurementPeaks"></div>
         <div id="measurementAnalysis" aria-live="polite"></div>
       </div>
     </section>
@@ -4181,6 +4209,388 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
 </script>
 <script>
+/* js/reference.js */
+/* Анықтамалық: NIST сызықтарын іздеу, периодтық кестедегі орын және CSV.
+   «Күші» — сол түрдің T кезіндегі ең күшті LTE сызығына қатынасы (NIST Rel мәндері элементтер арасында салыстырылмайды). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./physics.js'));
+  else { root.SL = root.SL || {}; root.SL.reference = factory(root.SL.physics); }
+})(typeof window !== 'undefined' ? window : globalThis, function (P) {
+  'use strict';
+
+  var SYMBOLS = ('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr ' +
+    'Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu ' +
+    'Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn').split(' ');
+
+  // {row, col} — 18 бағанды кестедегі орын; лантаноидтар (58–71) көрсетілмейді
+  function position(z) {
+    if (z === 1) return { row: 1, col: 1 };
+    if (z === 2) return { row: 1, col: 18 };
+    if (z <= 10) return { row: 2, col: z <= 4 ? z - 2 : z + 8 };
+    if (z <= 18) return { row: 3, col: z <= 12 ? z - 10 : z };
+    if (z <= 36) return { row: 4, col: z - 18 };
+    if (z <= 54) return { row: 5, col: z - 36 };
+    if (z <= 57) return { row: 6, col: z - 54 };
+    if (z <= 71) return null;
+    return { row: 6, col: z - 68 };
+  }
+
+  var cache = {};
+  function relative(sp, T) {
+    var key = sp.name + '@' + T;
+    if (!cache[key]) {
+      var st = P.lteStrengths(sp, T), top = 0;
+      for (var i = 0; i < st.length; i++) if (st[i] > top) top = st[i];
+      for (i = 0; i < st.length; i++) st[i] /= top || 1;
+      cache[key] = st;
+    }
+    return cache[key];
+  }
+
+  // opts: {name|'', lo, hi, center, tol, T, sort: 'wl'|'strength'}
+  function search(species, opts) {
+    var T = opts.T || 8000, lo = opts.lo, hi = opts.hi;
+    if (isFinite(opts.center) && opts.center > 0) {
+      var tol = opts.tol > 0 ? opts.tol : 0.5;
+      lo = opts.center - tol; hi = opts.center + tol;
+    }
+    if (!(lo > 0)) lo = 0;
+    if (!(hi > 0)) hi = Infinity;
+    var rows = [];
+    species.forEach(function (sp) {
+      if (opts.name && sp.name !== opts.name) return;
+      var rel = relative(sp, T);
+      for (var i = 0; i < sp.wl.length; i++) {
+        if (sp.wl[i] >= lo && sp.wl[i] <= hi) rows.push({ sp: sp, i: i, wl: sp.wl[i], strength: rel[i] });
+      }
+    });
+    rows.sort(opts.sort === 'strength'
+      ? function (a, b) { return b.strength - a.strength || a.wl - b.wl; }
+      : function (a, b) { return a.wl - b.wl || b.strength - a.strength; });
+    return rows;
+  }
+
+  function topVisible(sp, T, n) {
+    return search([sp], { T: T, lo: 380, hi: 780, sort: 'strength' }).slice(0, n);
+  }
+
+  function level(sp, j) { return P.parseLevel(sp.levels[j]).label; }
+
+  function toCSV(rows) {
+    var q = function (v) { return /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v); };
+    var out = ['species,wavelength_nm,relative_strength,aki_s-1,ei_ev,ek_ev,lower_level,upper_level,nist_rel'];
+    rows.forEach(function (r) {
+      var sp = r.sp, i = r.i;
+      out.push([sp.name, r.wl, r.strength.toPrecision(4), sp.aki[i] || '', sp.ei[i], sp.ek[i],
+        q(level(sp, sp.lo[i])), q(level(sp, sp.up[i])), sp.rel[i]].join(','));
+    });
+    return out.join('\r\n') + '\r\n';
+  }
+
+  return { SYMBOLS: SYMBOLS, position: position, relative: relative, search: search, topVisible: topVisible, level: level, toCSV: toCSV };
+});
+
+</script>
+<script>
+/* js/processing.js */
+/* Өлшенген спектрді өңдеу: Савицкий–Голей тегістеу, SNIP фоны, шыңдарды табу, NIST үміткерлері.
+   SNIP: C.G. Ryan және т.б., Nucl. Instrum. Methods B 34 (1988) 396; M. Morháč, V. Matoušek, Appl. Spectrosc. 62 (2008) 91
+   (LLS түрлендіруі, кемімелі терезе). Савицкий–Голей: A. Savitzky, M.J.E. Golay, Anal. Chem. 36 (1964) 1627.
+   Нәтиже тек көрсету мен шыңдар кестесіне арналған: ЖИ талдауы шикі деректе жасалады. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./reference.js'));
+  else { root.SL = root.SL || {}; root.SL.processing = factory(root.SL.reference); }
+})(typeof window !== 'undefined' ? window : globalThis, function (R) {
+  'use strict';
+
+  var ORDER = 3, MAX_HALF = 3000;
+
+  function median(values) {
+    var s = Float64Array.from(values).sort();
+    return s.length ? s[s.length >> 1] : 0;
+  }
+
+  // толқын торындағы үзілістер: [бастапқы, соңғы] индекс жұптары
+  function segments(wl) {
+    var n = wl.length, steps = [];
+    for (var i = 1; i < n; i++) steps.push(wl[i] - wl[i - 1]);
+    var limit = Math.max(2, 5 * median(steps)), out = [], a = 0;
+    for (i = 1; i < n; i++) if (wl[i] - wl[i - 1] > limit) { out.push([a, i - 1]); a = i; }
+    out.push([a, n - 1]);
+    return out;
+  }
+
+  function solve(A, b) {
+    var n = b.length, i, j, k;
+    for (k = 0; k < n; k++) {
+      var p = k;
+      for (i = k + 1; i < n; i++) if (Math.abs(A[i][k]) > Math.abs(A[p][k])) p = i;
+      var row = A[k]; A[k] = A[p]; A[p] = row;
+      var v = b[k]; b[k] = b[p]; b[p] = v;
+      for (i = k + 1; i < n; i++) {
+        var f = A[i][k] / A[k][k];
+        for (j = k; j < n; j++) A[i][j] -= f * A[k][j];
+        b[i] -= f * b[k];
+      }
+    }
+    var x = new Array(n);
+    for (i = n - 1; i >= 0; i--) {
+      var s = b[i];
+      for (j = i + 1; j < n; j++) s -= A[i][j] * x[j];
+      x[i] = s / A[i][i];
+    }
+    return x;
+  }
+
+  // 2·half+1 терезеге order дәрежелі көпмүше сәйкестендіріп, at нүктесіндегі мәнін беретін салмақтар
+  function sgWeights(half, order, at) {
+    var A = [], v = [], i, j, k;
+    for (i = 0; i <= order; i++) { A.push(new Array(order + 1).fill(0)); v.push(Math.pow(at, i)); }
+    for (k = -half; k <= half; k++) for (i = 0; i <= order; i++) for (j = 0; j <= order; j++) A[i][j] += Math.pow(k, i + j);
+    var z = solve(A, v), w = [];
+    for (k = -half; k <= half; k++) {
+      var s = 0;
+      for (j = 0; j <= order; j++) s += z[j] * Math.pow(k, j);
+      w.push(s);
+    }
+    return w;
+  }
+
+  // шеттерде бірінші/соңғы терезеге сәйкестендірілген көпмүше қолданылады
+  function savitzkyGolay(y, window, order) {
+    var n = y.length, W = Math.min(window, n % 2 ? n : n - 1), half = (W - 1) / 2;
+    var out = Float64Array.from(y);
+    order = Math.min(order === undefined ? ORDER : order, W - 1);
+    if (W < 3) return out;
+    var center = sgWeights(half, order, 0);
+    for (var i = 0; i < n; i++) {
+      var start = Math.min(Math.max(i - half, 0), n - W);
+      var w = start === i - half ? center : sgWeights(half, order, i - start - half);
+      var s = 0;
+      for (var k = 0; k < W; k++) s += w[k] * y[start + k];
+      out[i] = s;
+    }
+    return out;
+  }
+
+  function lls(v) { return Math.log(Math.log(Math.sqrt(v + 1) + 1) + 1); }
+  function unlls(v) { var a = Math.exp(Math.exp(v) - 1) - 1; return a * a - 1; }
+
+  // half — терезенің жартылай ені (нүктемен). Нәтиже бірлікке тәуелсіз: дерек 0..1000 аралығына келтіріледі.
+  function snip(y, half) {
+    var n = y.length, lo = Infinity, hi = -Infinity, i;
+    for (i = 0; i < n; i++) { if (y[i] < lo) lo = y[i]; if (y[i] > hi) hi = y[i]; }
+    var base = new Float64Array(n);
+    if (n < 3 || !(hi > lo)) return base.fill(lo);
+    var scale = 1000 / (hi - lo);
+    half = Math.max(1, Math.min(Math.round(half), n - 1, MAX_HALF));
+    var m = n + 2 * half, v = new Float64Array(m), next = new Float64Array(m);
+    for (i = 0; i < m; i++) {
+      var j = i - half;
+      j = j < 0 ? -j : j >= n ? 2 * (n - 1) - j : j;   // шеттерде айналық жалғау
+      v[i] = lls((y[j] - lo) * scale);
+    }
+    for (var p = half; p >= 1; p--) {
+      next.set(v);
+      for (i = p; i < m - p; i++) { var a = 0.5 * (v[i - p] + v[i + p]); if (a < next[i]) next[i] = a; }
+      v.set(next);
+    }
+    for (i = 0; i < n; i++) base[i] = unlls(v[i + half]) / scale + lo;
+    return base;
+  }
+
+  // шикі деректің көршілес айырмаларынан шу (тегістелсе, сүзгінің күшейту коэффициентіне көбейтіледі)
+  function noiseOf(y, segs, window) {
+    var d = [];
+    segs.forEach(function (s) { for (var i = s[0] + 1; i <= s[1]; i++) d.push(Math.abs(y[i] - y[i - 1])); });
+    var sigma = 1.4826 * median(d) / Math.SQRT2;
+    if (window >= 3) {
+      var w = sgWeights((window - 1) / 2, Math.min(ORDER, window - 1), 0);
+      sigma *= Math.sqrt(w.reduce(function (s, x) { return s + x * x; }, 0));
+    }
+    return sigma;
+  }
+
+  function vertex(x0, y0, x1, y1, x2, y2) {
+    var p = (x1 - x0) * (y1 - y2), q = (x1 - x2) * (y1 - y0), den = p - q;
+    if (!den) return x1;
+    var x = x1 - 0.5 * ((x1 - x0) * p - (x1 - x2) * q) / den;
+    return Math.min(x2, Math.max(x0, x));
+  }
+
+  // [a, b] кесіндісіндегі i шыңының жартылай айқындылық деңгейіндегі ені
+  function width(wl, y, i, a, b, level) {
+    var j = i, left, right;
+    while (j > a && y[j] > level) j--;
+    left = y[j] <= level && j < i ? wl[j] + (level - y[j]) / (y[j + 1] - y[j]) * (wl[j + 1] - wl[j]) : wl[j];
+    j = i;
+    while (j < b && y[j] > level) j++;
+    right = y[j] <= level && j > i ? wl[j] - (level - y[j]) / (y[j - 1] - y[j]) * (wl[j] - wl[j - 1]) : wl[j];
+    return right - left;
+  }
+
+  function findPeaks(wl, y, segs, noise, minRel) {
+    var max = 0, i, out = [];
+    for (i = 0; i < y.length; i++) if (y[i] > max) max = y[i];
+    if (!(max > 0)) return out;
+    var minHeight = Math.max(minRel * max, 4 * noise), minProm = Math.max(minRel * max / 2, 4 * noise);
+    segs.forEach(function (s) {
+      var a = s[0], b = s[1];
+      for (var i = a + 1; i < b; i++) {
+        var h = y[i];
+        if (h < minHeight || !(h > y[i - 1] && h >= y[i + 1])) continue;
+        var left = h, right = h, j;
+        for (j = i - 1; j >= a && y[j] <= h; j--) if (y[j] < left) left = y[j];
+        for (j = i + 1; j <= b && y[j] <= h; j++) if (y[j] < right) right = y[j];
+        var prom = h - Math.max(left, right);
+        if (prom < minProm) continue;
+        out.push({
+          index: i, wl: vertex(wl[i - 1], y[i - 1], wl[i], h, wl[i + 1], y[i + 1]),
+          value: h, height: h / max, prominence: prom / max, fwhm: width(wl, y, i, a, b, h - prom / 2)
+        });
+      }
+    });
+    return out;
+  }
+
+  // opts: {smooth: SG терезесі (нүкте, 0 — жоқ), baseline: SNIP терезесінің жартылай ені (нм, 0 — жоқ), minRel}
+  function analyse(wl, y, opts) {
+    var o = opts || {}, n = wl.length, segs = segments(wl);
+    var signal = new Float64Array(n), base = o.baseline > 0 ? new Float64Array(n) : null;
+    segs.forEach(function (s) {
+      var a = s[0], b = s[1], i, part = new Float64Array(b - a + 1), steps = [];
+      for (i = a; i <= b; i++) { part[i - a] = y[i]; if (i > a) steps.push(wl[i] - wl[i - 1]); }
+      var smooth = o.smooth >= 3 ? savitzkyGolay(part, o.smooth) : part;
+      var bg = base ? snip(smooth, o.baseline / (median(steps) || 1)) : null;
+      for (i = a; i <= b; i++) {
+        signal[i] = smooth[i - a] - (bg ? bg[i - a] : 0);
+        if (bg) base[i] = bg[i - a];
+      }
+    });
+    var noise = noiseOf(y, segs, o.smooth);
+    return { signal: signal, baseline: base, noise: noise, peaks: findPeaks(wl, signal, segs, noise, o.minRel > 0 ? o.minRel : 0.02) };
+  }
+
+  // ең айқын count шың, толқын ұзындығы бойынша реттелген
+  function strongest(peaks, count) {
+    return peaks.slice().sort(function (a, b) { return b.prominence - a.prominence; }).slice(0, count)
+      .sort(function (a, b) { return a.wl - b.wl; });
+  }
+
+  // шыңға жақын NIST сызықтары: күшті әрі жақыны алда. Δ = өлшенген − NIST.
+  // Бір түрдің 0,1 нм-ден жақын (жұқа құрылым) сызықтарының тек біріншісі қалады.
+  function candidates(wl, species, tol, T, count) {
+    var sorted = R.search(species, { center: wl, tol: tol, T: T || 8000, sort: 'strength' })
+      .filter(function (r) { return r.strength >= 1e-3; })
+      .map(function (r) {
+        var delta = wl - r.wl;
+        return { sp: r.sp, i: r.i, wl: r.wl, delta: delta, strength: r.strength, score: r.strength * Math.exp(-Math.pow(delta / tol, 2)) };
+      })
+      .sort(function (a, b) { return b.score - a.score; });
+    var picked = [];
+    for (var i = 0; i < sorted.length && picked.length < (count || 3); i++) {
+      var c = sorted[i];
+      if (!picked.some(function (p) { return p.sp === c.sp && Math.abs(p.wl - c.wl) < 0.1; })) picked.push(c);
+    }
+    return picked;
+  }
+
+  function csvText(v) { return /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v); }
+
+  // rows: [{peak, candidates}] — үміткерсіз шың бір жолмен, бос өрістермен
+  function peaksCSV(rows) {
+    var out = ['peak_nm,rel_height,fwhm_nm,species,line_nm,delta_nm,line_strength,transition'];
+    rows.forEach(function (row) {
+      var head = [row.peak.wl.toFixed(4), row.peak.height.toFixed(4), row.peak.fwhm.toFixed(4)];
+      if (!row.candidates.length) { out.push(head.concat(['', '', '', '', '']).join(',')); return; }
+      row.candidates.forEach(function (c) {
+        var sp = c.sp;
+        out.push(head.concat([sp.name, c.wl, c.delta.toFixed(4), c.strength.toPrecision(3),
+          csvText(R.level(sp, sp.up[c.i]) + ' → ' + R.level(sp, sp.lo[c.i]))]).join(','));
+      });
+    });
+    return out.join('\r\n') + '\r\n';
+  }
+
+  // «intensity» — өңделген мән, сондықтан файлды қайта импорттауға болады
+  function spectrumCSV(wl, raw, signal, base) {
+    var out = ['wavelength_nm,intensity,raw_intensity,baseline'];
+    for (var i = 0; i < wl.length; i++) out.push([wl[i], signal[i], raw[i], base ? base[i] : 0].join(','));
+    return out.join('\r\n') + '\r\n';
+  }
+
+  return {
+    segments: segments, sgWeights: sgWeights, savitzkyGolay: savitzkyGolay, snip: snip, analyse: analyse,
+    strongest: strongest, candidates: candidates, peaksCSV: peaksCSV, spectrumCSV: spectrumCSV
+  };
+});
+
+</script>
+<script>
+/* js/peaks-view.js */
+/* Шыңдар кестесі (өлшеулер бөлімі). Есептеу processing.js ішінде; мұнда тек DOM. */
+(function () {
+  'use strict';
+  var SL = window.SL;
+
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function roman(c) { return c === 0 ? 'I' : 'II'; }
+  function button(label, onClick, cls) {
+    var b = el('button', label, cls || 'btn small');
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  // data: {rows: [{peak, candidates}], total, onPeaksCSV, onSpectrumCSV, onOpen(candidate)}
+  function render(data) {
+    var box = el('div', undefined, 'peaks');
+    var head = el('div', undefined, 'row');
+    var title = data.total > data.rows.length
+      ? 'Шыңдар: ең айқын ' + data.rows.length + ' / ' + data.total
+      : 'Шыңдар: ' + data.total;
+    head.append(el('h3', title), el('span', undefined, 'grow'));
+    if (data.rows.length) head.append(button('Шыңдар CSV', data.onPeaksCSV));
+    head.append(button('Өңделген спектр CSV', data.onSpectrumCSV));
+    box.append(head);
+    if (!data.rows.length) {
+      box.append(el('p', 'Шектен жоғары шың табылмады.', 'hint'));
+      return box;
+    }
+
+    var table = el('table', undefined, 'lines'), thead = el('thead'), tr = el('tr'), tbody = el('tbody');
+    ['№', 'λ, нм', 'Биіктігі', 'Ені, нм', 'NIST үміткерлері (Δ = өлшенген − NIST)'].forEach(function (h) { tr.append(el('th', h)); });
+    thead.append(tr);
+    data.rows.forEach(function (row, k) {
+      var line = el('tr'), p = row.peak, cell = el('td', undefined, 'peak-cands');
+      line.append(el('td', String(k + 1), 'num'), el('td', p.wl.toFixed(3), 'num'), el('td', p.height.toFixed(2), 'num'), el('td', p.fwhm.toFixed(2), 'num'));
+      if (!row.candidates.length) cell.append(el('span', '—', 'hint'));
+      row.candidates.forEach(function (c) {
+        var label = c.sp.sym + ' ' + roman(c.sp.charge) + ' ' + c.wl.toFixed(2) + ' (' + (c.delta >= 0 ? '+' : '−') + Math.abs(c.delta).toFixed(2) + ')';
+        var chip = button(label, function () { data.onOpen(c); }, 'chip');
+        chip.title = c.sp.kk + ': зертханада ашу';
+        cell.append(chip);
+      });
+      line.append(cell);
+      tbody.append(line);
+    });
+    table.append(thead, tbody);
+    var wrap = el('div', undefined, 'table-wrap peaks-wrap');
+    wrap.append(table);
+    box.append(wrap, el('p', 'Үміткерлер NIST сызықтарынан 8000 K LTE күші мен алшақтық бойынша реттелген. Бұл идентификация емес, сәйкестіктер тізімі; өңдеу ЖИ талдауына әсер етпейді.', 'hint'));
+    return box;
+  }
+
+  SL.peaksView = { render: render };
+})();
+
+</script>
+<script>
 /* js/measurement-panel.js */
 /* Өлшемдерді CSV арқылы тасымалдау, сақтау және салыстыру. */
 (function () {
@@ -4189,7 +4599,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   const { SL, SL_MEASUREMENTS: measurements, SL_DATA, SL_MODEL, SL_MODEL_CAM } = window;
   const elements = {};
   for (const name of ['Name', 'File', 'Save', 'Export', 'History', 'Compare', 'Open', 'Remove',
-    'Status', 'Graph', 'Summary', 'Analysis']) {
+    'Status', 'Graph', 'Summary', 'Analysis', 'Peaks', 'Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol']) {
     elements[name] = document.getElementById('measurement' + name);
   }
 
@@ -4213,6 +4623,29 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   let analysis;
   let plot;
   let importRequest = 0;
+  const processed = new WeakMap();
+  const SHOWN_PEAKS = 30;
+
+  function options() {
+    const width = Number(elements.BaselineNm.value);
+    return {
+      smooth: Number(elements.Smooth.value),
+      baseline: elements.Baseline.checked ? Math.min(100, Math.max(1, width || 10)) : 0,
+      minRel: Number(elements.PeakMin.value)
+    };
+  }
+
+  // тегістеу, фон және шыңдар: параметрлер өзгермесе, қайта есептелмейді
+  function process(snapshot) {
+    const opts = options();
+    const key = JSON.stringify(opts);
+    let hit = processed.get(snapshot);
+    if (!hit || hit.key !== key) {
+      hit = { key, result: SL.processing.analyse(snapshot.wavelengths, snapshot.intensity, opts) };
+      processed.set(snapshot, hit);
+    }
+    return hit.result;
+  }
 
   function status(message, error = false) {
     elements.Status.textContent = message;
@@ -4304,15 +4737,20 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     if (right <= left || bottom <= top) return;
     const x = wavelength => left + (wavelength - low) / (high - low) * (right - left);
     const y = value => bottom - (value + (signed ? 1 : 0)) / (signed ? 2 : 1) * (bottom - top);
+    const opts = options();
+    const changed = opts.smooth > 0 || opts.baseline > 0;
 
     ctx.font = '11px system-ui, sans-serif';
     ctx.strokeStyle = color('--graph-grid');
     ctx.fillStyle = color('--graph-axis');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const ticks = Math.max(2, Math.floor((right - left) / 72));
-    for (let i = 0; i <= ticks; i++) {
-      const wavelength = low + (high - low) * i / ticks;
+    // «дөңгелек» бөліктер: 1, 2, 5 × 10ⁿ нм
+    const span = (high - low) / Math.max(2, Math.floor((right - left) / 64));
+    const magnitude = Math.pow(10, Math.floor(Math.log10(span)));
+    const step = magnitude * [1, 2, 5, 10].find(m => m * magnitude >= span);
+    for (let i = Math.ceil(low / step); i * step <= high + 1e-9; i++) {
+      const wavelength = i * step;
       const px = x(wavelength);
       ctx.beginPath();
       ctx.moveTo(px, top);
@@ -4336,27 +4774,69 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     ctx.beginPath();
     ctx.rect(left - 2, top - 2, right - left + 4, bottom - top + 4);
     ctx.clip();
+    // бір ғана ось: бәрі шикі спектрдің ең үлкен мәніне бөлінеді (өңделген = шикі − фон)
+    function trace(wavelengths, values, scale) {
+      ctx.beginPath();
+      for (let i = 0; i < wavelengths.length; i++) {
+        const px = x(wavelengths[i]);
+        const py = y(values[i] / scale);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     curves.forEach((curve, index) => {
       const scale = curve.intensity.reduce((max, value) => Math.max(max, Math.abs(value)), 0) || 1;
+      const result = process(curve);
+      if (changed && !index) {
+        ctx.save();
+        ctx.globalAlpha = 0.4;
+        ctx.strokeStyle = color('--graph-axis');
+        ctx.lineWidth = 1;
+        ctx.setLineDash([]);
+        trace(curve.wavelengths, curve.intensity, scale);
+        if (result.baseline) {
+          ctx.globalAlpha = 0.9;
+          ctx.setLineDash([2, 3]);
+          trace(curve.wavelengths, result.baseline, scale);
+        }
+        ctx.restore();
+      }
       ctx.strokeStyle = ctx.fillStyle = color(index ? '--focus' : '--graph-curve');
       ctx.lineWidth = 1.6;
       ctx.setLineDash(index ? [6, 4] : []);
-      ctx.beginPath();
-      curve.wavelengths.forEach((wavelength, i) => {
-        const px = x(wavelength);
-        const py = y(curve.intensity[i] / scale);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.stroke();
-      for (const peak of curve.peaks) {
-        const py = y(Math.max(-1, Math.min(1, peak.intensity / scale)));
-        ctx.beginPath();
-        ctx.arc(x(peak.wavelength), py, 2.5, 0, 2 * Math.PI);
-        ctx.fill();
-      }
+      trace(curve.wavelengths, result.signal, scale);
     });
     ctx.restore();
+
+    // белсенді спектрдің шыңдары: нөмірлері төмендегі кестемен бірдей
+    const scale = active.intensity.reduce((max, value) => Math.max(max, Math.abs(value)), 0) || 1;
+    ctx.setLineDash([]);
+    ctx.fillStyle = color('--accent');
+    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    const labels = [];
+    SL.processing.strongest(process(active).peaks, SHOWN_PEAKS).forEach((peak, k) => {
+      const px = x(peak.wl);
+      const py = y(Math.min(1, peak.value / scale));
+      ctx.beginPath();
+      ctx.moveTo(px, py - 2);
+      ctx.lineTo(px - 3, py - 7);
+      ctx.lineTo(px + 3, py - 7);
+      ctx.fill();
+      const text = String(k + 1);
+      const w = ctx.measureText(text).width + 3;
+      // жақын шыңдардың нөмірлері бірінің үстіне бірі жазылмасын
+      for (const lift of [0, 11, 22]) {
+        const ly = Math.max(top + 9, py - 8 - lift);
+        if (!labels.some(l => Math.abs(l.x - px) < (l.w + w) / 2 && Math.abs(l.y - ly) < 10)) {
+          labels.push({ x: px, y: ly, w });
+          ctx.fillText(text, px, ly);
+          break;
+        }
+      }
+    });
   }
 
   // 200–900 нм-нің көп бөлігі өлшенген болса — зертхана моделі, әйтпесе камера моделі (380–780 нм).
@@ -4425,10 +4905,45 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     }
   }
 
+  function saveText(text, filename) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function fileName(name) {
+    return name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'spectrum';
+  }
+
+  function renderPeaks() {
+    elements.Peaks.replaceChildren();
+    if (!active) return;
+    const result = process(active);
+    const tol = Number(elements.PeakTol.value);
+    const rows = SL.processing.strongest(result.peaks, SHOWN_PEAKS).map(peak => ({
+      peak, candidates: SL.processing.candidates(peak.wl, SL_DATA.species, tol, 8000)
+    }));
+    const snapshot = active;
+    elements.Peaks.append(SL.peaksView.render({
+      rows,
+      total: result.peaks.length,
+      onPeaksCSV: () => saveText(SL.processing.peaksCSV(rows), fileName(snapshot.name) + '_peaks.csv'),
+      onSpectrumCSV: () => saveText(SL.processing.spectrumCSV(snapshot.wavelengths, snapshot.intensity, result.signal, result.baseline),
+        fileName(snapshot.name) + '_processed.csv'),
+      onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i })
+    }));
+  }
+
   function render() {
     updateButtons();
     plot = null;
     draw();
+    renderPeaks();
     displayAnalysis();
   }
 
@@ -4445,14 +4960,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   }));
   elements.Export.addEventListener('click', () => attempt(() => {
     const snapshot = nameSnapshot();
-    const url = URL.createObjectURL(new Blob([measurements.toCSV(snapshot)], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = (snapshot.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'spectrum') + '.csv';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveText(measurements.toCSV(snapshot), fileName(snapshot.name) + '.csv');
     status('CSV файлы жүктелуде.');
   }));
   elements.Open.addEventListener('click', () => attempt(() => {
@@ -4470,6 +4978,9 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   }));
   elements.History.addEventListener('change', updateButtons);
   elements.Compare.addEventListener('change', draw);
+  for (const name of ['Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol']) {
+    elements[name].addEventListener('change', () => { draw(); renderPeaks(); });
+  }
   elements.File.addEventListener('change', async () => {
     const file = elements.File.files[0];
     elements.File.value = '';
@@ -4587,89 +5098,6 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   }
 
   return { PREFIX: PREFIX, encode: encode, decode: decode };
-});
-
-</script>
-<script>
-/* js/reference.js */
-/* Анықтамалық: NIST сызықтарын іздеу, периодтық кестедегі орын және CSV.
-   «Күші» — сол түрдің T кезіндегі ең күшті LTE сызығына қатынасы (NIST Rel мәндері элементтер арасында салыстырылмайды). */
-(function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./physics.js'));
-  else { root.SL = root.SL || {}; root.SL.reference = factory(root.SL.physics); }
-})(typeof window !== 'undefined' ? window : globalThis, function (P) {
-  'use strict';
-
-  var SYMBOLS = ('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr ' +
-    'Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu ' +
-    'Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn').split(' ');
-
-  // {row, col} — 18 бағанды кестедегі орын; лантаноидтар (58–71) көрсетілмейді
-  function position(z) {
-    if (z === 1) return { row: 1, col: 1 };
-    if (z === 2) return { row: 1, col: 18 };
-    if (z <= 10) return { row: 2, col: z <= 4 ? z - 2 : z + 8 };
-    if (z <= 18) return { row: 3, col: z <= 12 ? z - 10 : z };
-    if (z <= 36) return { row: 4, col: z - 18 };
-    if (z <= 54) return { row: 5, col: z - 36 };
-    if (z <= 57) return { row: 6, col: z - 54 };
-    if (z <= 71) return null;
-    return { row: 6, col: z - 68 };
-  }
-
-  var cache = {};
-  function relative(sp, T) {
-    var key = sp.name + '@' + T;
-    if (!cache[key]) {
-      var st = P.lteStrengths(sp, T), top = 0;
-      for (var i = 0; i < st.length; i++) if (st[i] > top) top = st[i];
-      for (i = 0; i < st.length; i++) st[i] /= top || 1;
-      cache[key] = st;
-    }
-    return cache[key];
-  }
-
-  // opts: {name|'', lo, hi, center, tol, T, sort: 'wl'|'strength'}
-  function search(species, opts) {
-    var T = opts.T || 8000, lo = opts.lo, hi = opts.hi;
-    if (isFinite(opts.center) && opts.center > 0) {
-      var tol = opts.tol > 0 ? opts.tol : 0.5;
-      lo = opts.center - tol; hi = opts.center + tol;
-    }
-    if (!(lo > 0)) lo = 0;
-    if (!(hi > 0)) hi = Infinity;
-    var rows = [];
-    species.forEach(function (sp) {
-      if (opts.name && sp.name !== opts.name) return;
-      var rel = relative(sp, T);
-      for (var i = 0; i < sp.wl.length; i++) {
-        if (sp.wl[i] >= lo && sp.wl[i] <= hi) rows.push({ sp: sp, i: i, wl: sp.wl[i], strength: rel[i] });
-      }
-    });
-    rows.sort(opts.sort === 'strength'
-      ? function (a, b) { return b.strength - a.strength || a.wl - b.wl; }
-      : function (a, b) { return a.wl - b.wl || b.strength - a.strength; });
-    return rows;
-  }
-
-  function topVisible(sp, T, n) {
-    return search([sp], { T: T, lo: 380, hi: 780, sort: 'strength' }).slice(0, n);
-  }
-
-  function level(sp, j) { return P.parseLevel(sp.levels[j]).label; }
-
-  function toCSV(rows) {
-    var q = function (v) { return /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v); };
-    var out = ['species,wavelength_nm,relative_strength,aki_s-1,ei_ev,ek_ev,lower_level,upper_level,nist_rel'];
-    rows.forEach(function (r) {
-      var sp = r.sp, i = r.i;
-      out.push([sp.name, r.wl, r.strength.toPrecision(4), sp.aki[i] || '', sp.ei[i], sp.ek[i],
-        q(level(sp, sp.lo[i])), q(level(sp, sp.up[i])), sp.rel[i]].join(','));
-    });
-    return out.join('\r\n') + '\r\n';
-  }
-
-  return { SYMBOLS: SYMBOLS, position: position, relative: relative, search: search, topVisible: topVisible, level: level, toCSV: toCSV };
 });
 
 </script>
