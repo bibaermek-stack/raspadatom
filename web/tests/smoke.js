@@ -212,6 +212,17 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     }
     const overAbs = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     check(overAbs <= 1, name + ': жұтылу: көлденең скролл ' + overAbs + 'px');
+    // ЖИ түсіндірмесі мен шуға сезімталдық
+    await page.click('[data-view=lab]');
+    await page.waitForFunction(() => document.querySelector('#aiBody button.why'));
+    await page.locator('#aiBody button.why').first().click();
+    await page.waitForSelector('#aiWhy .why-summary', { timeout: 30000 });
+    check(/Ең әсерлі шың|жеке шың шешуші емес/.test(await page.textContent('#aiWhy .why-summary')), name + ': «неге» картасы бос');
+    await page.click('#aiNoise');
+    await page.waitForFunction(() => window.__SL.state.aiRange, null, { timeout: 30000 });
+    check(/шуға сезімталдық\./.test(await page.textContent('#aiBody')), name + ': шуға сезімталдық жазуы жоқ');
+    const overAi = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overAi <= 1, name + ': ЖИ түсіндірмесі: көлденең скролл ' + overAi + 'px');
     check(errs.length === 0, name + ': консоль қателері: ' + errs.slice(0, 3).join(' | '));
     await page.close();
   }

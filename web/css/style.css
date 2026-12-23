@@ -324,8 +324,11 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 .ai-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .ai-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
 .bars { display: grid; gap: 5px 22px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.bar { display: grid; grid-template-columns: 52px 1fr 44px 18px; gap: 8px; align-items: center; font-size: 12.5px; }
-.bar .track { height: 8px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
+.bar { display: grid; grid-template-columns: 52px 1fr 44px 14px 22px; gap: 8px; align-items: center; font-size: 12.5px; }
+.bar .track { position: relative; height: 8px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
+.bar .range { position: absolute; top: 3px; height: 2px; min-width: 2px; background: var(--fg); }
+.bar .why { width: 22px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--muted); font: 600 12px var(--font-mono); cursor: pointer; }
+.bar .why:hover { border-color: var(--accent); color: var(--fg); }
 .bar .fill { height: 100%; border-radius: 4px; background: var(--faint); }
 .bar.hit .fill { background: var(--good); }
 .bar.pred .fill { background: var(--accent); }
@@ -340,6 +343,15 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 .tbox .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
 .ai-off { color: var(--muted); padding: 6px 0; }
+.ai-why:empty { display: none; }
+.why-head { align-items: center; }
+.why-card h3 { margin: 0; font-size: 13.5px; }
+.why-graph { display: block; width: 100%; height: 180px; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.why-summary { margin: 8px 0; font-size: 13px; }
+.why-table td:last-child { width: 40%; }
+.why-track { display: block; height: 8px; min-width: 60px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
+.why-bar { display: block; height: 100%; background: var(--accent); }
+.why-tools { flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 
 /* ---------- жұмыс кезеңі ---------- */
 .mystery-banner {

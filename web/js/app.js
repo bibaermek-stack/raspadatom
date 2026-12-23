@@ -42,7 +42,7 @@
     mode: 'emission', range: 'full', scale: 'lin', scene: 'atom',
     sel: [{ name: 'H I', conc: 1 }],
     T: 9000, fwhm: 1.2, eta: 0.5, noise: 0.01, shift: 0, tau: 3, exposure: 1.4, seed: 11,
-    tr: null, mystery: null, ai: null, hover: null, zoom: null
+    tr: null, mystery: null, ai: null, hover: null, zoom: null, aiToken: 0, aiRange: null
   };
   var cache = { spec: new Float32Array(P.N), clean: null, strengths: [], obs: null };
   var refLines = [];
@@ -352,6 +352,11 @@
   var aiTimer = 0;
   function runAI() {
     clearTimeout(aiTimer);
+    // спектр өзгерді: ескі түсіндірме мен шу аралығы енді жарамсыз
+    state.aiToken++; state.aiRange = null;
+    $('#aiWhy').replaceChildren();
+    $('#aiNoise').textContent = 'Шуға сезімталдық';
+    $('#aiNoise').disabled = state.mode !== 'emission';
     if (state.mode !== 'emission') { state.ai = null; renderAI(); return; }
     aiTimer = setTimeout(function () {
       var t0 = performance.now();
@@ -373,14 +378,22 @@
     else if (my.revealed) truthSet = my.truth.map(function (s) { return s.name; });
     var pred = []; names.forEach(function (n, k) { if (res.probs[k] > 0.5) pred.push(k); });
     var order = names.map(function (n, k) { return k; }).sort(function (a, b) { return res.probs[b] - res.probs[a]; });
-    var show = order.slice(0, 8);
+    var show = order.slice(0, 8), range = state.aiRange;
     if (truthSet) truthSet.forEach(function (n) { var k = names.indexOf(n); if (show.indexOf(k) < 0) show.push(k); });
-    var bars = '';
+    if (range) names.forEach(function (n, k) { if (range.max[k] - range.min[k] > 0.05 && show.indexOf(k) < 0) show.push(k); });
+    var bars = '', wide = 0;
     show.forEach(function (k) {
       var n = names[k], p = res.probs[k], isP = p > 0.5, isT = truthSet ? truthSet.indexOf(n) >= 0 : false, mk = '', cls = isP ? ' pred' : '';
       if (truthSet) { if (isT && isP) { mk = '<span class="mk ok" title="дұрыс">✓</span>'; cls = ' hit'; } else if (isT) mk = '<span class="mk no" title="өткізіп алды">✗</span>'; else if (isP) mk = '<span class="mk no" title="артық">!</span>'; else mk = '<span class="mk"></span>'; }
       else mk = '<span class="mk"></span>';
-      bars += '<div class="bar' + cls + '"><span class="num">' + sname(byName[n]) + '</span><span class="track"><span class="fill" style="display:block;width:' + (p * 100).toFixed(1) + '%"></span></span><span class="pc">' + Math.round(p * 100) + '%</span>' + mk + '</div>';
+      var whisker = '', tip = '';
+      if (range) {
+        var spread = range.max[k] - range.min[k];
+        if (spread >= 0.01) { whisker = '<span class="range" style="left:' + (range.min[k] * 100).toFixed(1) + '%;width:' + (spread * 100).toFixed(1) + '%"></span>'; wide++; }
+        tip = ' title="' + range.n + ' шу нұсқасы: ' + Math.round(range.min[k] * 100) + '–' + Math.round(range.max[k] * 100) + ' %"';
+      }
+      bars += '<div class="bar' + cls + '"' + tip + '><span class="num">' + sname(byName[n]) + '</span><span class="track"><span class="fill" style="display:block;width:' + (p * 100).toFixed(1) + '%"></span>' + whisker + '</span><span class="pc">' + Math.round(p * 100) + '%</span>' + mk +
+        '<button type="button" class="why" data-k="' + k + '" title="Неге?" aria-label="Неге ' + sname(byName[n]) + '?">?</button></div>';
     });
     var verdict = '';
     var predNames = pred.map(function (k) { return sname(byName[names[k]]); });
@@ -398,7 +411,10 @@
     var par = params(), tTrue = (!my || my.revealed) ? par.T : null;
     var f1 = M.metrics && M.metrics.f1 ? ' Валидациядағы F1 = ' + M.metrics.f1.toFixed(2) + (M.maxSpecies ? ' (синтетикалық қоспалар, 1–' + M.maxSpecies + ' түр)' : '') + '.' : '';
     html(box,
-      '<div class="ai-grid"><div><div class="bars">' + bars + '</div><p class="verdict" style="margin:14px 0 0">' + verdict + '</p></div>' +
+      '<div class="ai-grid"><div><div class="bars">' + bars + '</div>' +
+      (range ? '<p class="note">' + (wide ? 'Жіңішке сызық — ' + range.n + ' шу нұсқасы бойынша ең аз және ең көп ықтималдық.' : range.n + ' шу нұсқасында ықтималдықтар 1 %-дан аз өзгереді.') +
+        ' Калибрленген белгісіздік емес, тек шуға сезімталдық.</p>' : '') +
+      '<p class="verdict" style="margin:14px 0 0">' + verdict + '</p></div>' +
       '<div><div class="tbox">' +
       '<div class="stat"><div class="k">T, ЖИ бағасы</div><div class="v">' + Math.round(res.tempK / 10) * 10 + '<small>K</small></div></div>' +
       '<div class="stat"><div class="k">T, шынайы</div><div class="v">' + (tTrue != null ? Math.round(tTrue) + '<small>K</small>' : '?') + '</div></div></div>' +
@@ -569,6 +585,23 @@
     });
     $('#labZoomReset').addEventListener('click', function () { setZoom(null); });
     $('#labShare').addEventListener('click', shareLink);
+    $('#aiBody').addEventListener('click', function (e) {
+      var b = e.target.closest('button.why');
+      if (!b || state.mode !== 'emission' || !state.ai) return;
+      var name = model.species[+b.dataset.k], sp = byName[name];
+      SL.explainView.why($('#aiWhy'), { model: model, x: cache.spec, name: name, label: sname(sp),
+        lines: SL.explain.speciesLines(sp, Math.min(15000, Math.max(4000, state.ai.tempK))) });
+    });
+    $('#aiNoise').addEventListener('click', function () {
+      if (state.mode !== 'emission' || !state.ai || !truthSel().length) return;
+      var btn = this, token = state.aiToken, par = params(), clean = cache.clean;
+      btn.disabled = true;
+      // сол баптаулармен 12 қайта «өлшеу»: тек шу өзгереді
+      SL.explainView.run(SL.explain.sensitivitySteps(model, function (s) { return P.addNoise(clean, noiseOpts(par), par.seed + 1000 + s); }, 12),
+        function (p) { btn.textContent = 'Шу нұсқалары: ' + p.done + '/' + p.total; },
+        function (range) { state.aiRange = range; btn.textContent = 'Шуға сезімталдық'; btn.disabled = false; renderAI(); },
+        function () { return token === state.aiToken; });
+    });
     $('#labPng').addEventListener('click', exportPng);
     window.addEventListener('hashchange', function () { if (applyLink(location.hash)) { refreshAll(); setZoom(null); } });
     $('#labCapture').addEventListener('click', function () {

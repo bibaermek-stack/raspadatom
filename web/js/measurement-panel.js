@@ -304,6 +304,7 @@
       if (reasons[reason]) add(reasons[reason]);
     }
     elements.Analysis.append(result);
+    if (analysis.lab) explainTools(analysis);
     if (analysis.lab) {
       if (analysis.boltzmann === undefined) analysis.boltzmann = diagnose(analysis);
       if (analysis.boltzmann) {
@@ -312,6 +313,58 @@
         plot.draw();
       }
     }
+  }
+
+  // «неге бұл түр?» және шуға сезімталдық (тек зертхана моделі)
+  function explainTools(result) {
+    const entries = result.supported.concat(result.uncertain);
+    if (!entries.length) return;
+    const byName = Object.fromEntries(SL_DATA.species.map(entry => [entry.name, entry]));
+    const box = document.createElement('div');
+    const tools = document.createElement('div');
+    const why = document.createElement('div');
+    const noise = document.createElement('p');
+    tools.className = 'row why-tools';
+    noise.className = 'hint';
+    const label = document.createElement('span');
+    label.className = 'hint';
+    label.textContent = 'Модель неге осылай шешті?';
+    tools.append(label);
+    const T = Math.min(15000, Math.max(4000, result.tempK));
+    function button(text, onClick) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn small';
+      b.textContent = text;
+      b.addEventListener('click', onClick);
+      tools.append(b);
+      return b;
+    }
+    for (const entry of entries) {
+      button(entry.name, () => SL.explainView.why(why, {
+        model: labModel, x: result.grid.x, name: entry.name, label: entry.name,
+        lines: SL.explain.speciesLines(byName[entry.name], T)
+      })).setAttribute('aria-label', 'Неге ' + entry.name + '?');
+    }
+    const sigma = Math.max(result.grid.noise, 0.01);
+    const noiseButton = button('Шуға сезімталдық', () => {
+      noiseButton.disabled = true;
+      SL.explainView.run(
+        SL.explain.sensitivitySteps(labModel, s => SL.explain.addGaussian(result.grid.x, sigma, SL.physics.mulberry32(100 + s)), 12),
+        p => { noise.textContent = 'Шу нұсқалары: ' + p.done + '/' + p.total; },
+        range => {
+          noiseButton.disabled = false;
+          noise.textContent = range.n + ' рет қосымша шу (σ = ' + sigma.toFixed(3) + ') қосылғандағы ықтималдық: ' +
+            entries.map(entry => {
+              const k = labModel.species.indexOf(entry.name);
+              const low = Math.round(range.min[k] * 100), high = Math.round(range.max[k] * 100);
+              return entry.name + ' ' + (low === high ? low : low + '–' + high) + ' %';
+            }).join(', ') + '. Бұл калибрленген белгісіздік емес, тек шуға сезімталдық.';
+        },
+        () => box.isConnected);
+    });
+    box.append(tools, noise, why);
+    elements.Analysis.append(box);
   }
 
   function saveText(text, filename) {
