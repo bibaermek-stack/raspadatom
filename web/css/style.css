@@ -19,6 +19,7 @@
   --graph-grid: rgba(150, 175, 205, 0.12);
   --graph-axis: #8b9db2;
   --graph-curve: #e4ebf3;
+  --series-1: #3987e5;
   --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: dark;
@@ -29,6 +30,7 @@
     --fg: #121a24; --muted: #53657a; --faint: #8394a8; --accent: #b86e00; --accent-ink: #ffffff;
     --good: #14804a; --bad: #c0362a; --focus: #0b6fa8;
     --graph-bg: #fbfcfe; --graph-grid: rgba(40, 60, 90, 0.12); --graph-axis: #53657a; --graph-curve: #121a24;
+    --series-1: #2a78d6;
     color-scheme: light;
   }
 }
@@ -37,6 +39,7 @@
   --fg: #121a24; --muted: #53657a; --faint: #8394a8; --accent: #b86e00; --accent-ink: #ffffff;
   --good: #14804a; --bad: #c0362a; --focus: #0b6fa8;
   --graph-bg: #fbfcfe; --graph-grid: rgba(40, 60, 90, 0.12); --graph-axis: #53657a; --graph-curve: #121a24;
+  --series-1: #2a78d6;
   color-scheme: light;
 }
 
@@ -225,6 +228,18 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 #measurementStatus, #measurementSummary, #camProfileStatus, #camStatus { overflow-wrap: anywhere; }
 #measurementStatus:empty, #camProfileStatus:empty { display: none; }
 #measurementAnalysis:not(:empty) { margin-top: 12px; font-size: 13px; }
+.boltzmann { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.boltzmann h3 { margin: 0 0 6px; font-size: 13.5px; }
+.boltzmann-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); margin: 8px 0; }
+.boltzmann-panel { min-width: 0; margin: 0; }
+.boltzmann-panel figcaption { margin-bottom: 4px; font-size: 12.5px; font-weight: 600; }
+.boltzmann-wrap { position: relative; }
+.boltzmann-plot { display: block; width: 100%; height: 220px; border: 1px solid var(--line); border-radius: 6px; background: var(--graph-bg); }
+.boltzmann-tip { position: absolute; max-width: 180px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--fg); font-size: 12px; white-space: pre-line; pointer-events: none; }
+.boltzmann-table { margin-top: 8px; overflow-x: auto; }
+.boltzmann-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.boltzmann-table :is(th, td) { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.boltzmann-table :is(th, td):first-child { text-align: left; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .measurement-controls label.btn { cursor: pointer; }
 .measurement-controls label.btn:has(+ input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }

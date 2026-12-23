@@ -27,6 +27,7 @@
   let cameraModel;
   let labModel;
   let analysis;
+  let plot;
   let importRequest = 0;
 
   function status(message, error = false) {
@@ -82,6 +83,7 @@
   }
 
   function draw() {
+    if (plot) plot.draw();
     const reference = active && findRecord(elements.Compare.value);
     const summary = active
       ? 'Өлшем: ' + spectrumSummary(active) + (reference ? ' · Үзік сызық: ' + spectrumSummary(reference) : '')
@@ -187,8 +189,17 @@
     return SL.spectrumConfidence.assessMeasurement(snapshot, cameraModel, byName, species, SL.camera).summary;
   }
 
+  // расталған түрлердің сызықтарынан температура (тек зертхана жолында)
+  function diagnose(result) {
+    if (!SL.boltzmann || !result.supported.length) return null;
+    const byName = Object.fromEntries(SL_DATA.species.map(entry => [entry.name, entry]));
+    const pick = entries => entries.map(entry => byName[entry.name]);
+    return SL.boltzmann.analyse(result.grid, result.peaks, pick(result.supported), pick(result.uncertain), result.tempK);
+  }
+
   function displayAnalysis() {
     elements.Analysis.replaceChildren();
+    plot = null;
     if (!active || active.source !== 'csv') return;
     if (!analysis) analysis = analyse(active);
     if (!analysis) return;
@@ -220,10 +231,19 @@
       if (reasons[reason]) add(reasons[reason]);
     }
     elements.Analysis.append(result);
+    if (analysis.lab) {
+      if (analysis.boltzmann === undefined) analysis.boltzmann = diagnose(analysis);
+      if (analysis.boltzmann) {
+        plot = SL.boltzmannView.render(analysis.boltzmann);
+        elements.Analysis.append(plot.node);
+        plot.draw();
+      }
+    }
   }
 
   function render() {
     updateButtons();
+    plot = null;
     draw();
     displayAnalysis();
   }
