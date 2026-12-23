@@ -62,19 +62,25 @@ ok('toModelInput: шың дұрыс торға түседі, max=1', () => {
 });
 
 // сурет: айналған түсті жолақ + қаныққан ақ жарқыл
-function bandImage(W, H, thetaDeg, withBlob, curvature = 0, blobGap = 50) {
+// o: {noise, seed, stray (шағылыс жарықтылығы), off (жарық көзі өшірулі: тек фон мен шағылыс)}
+function bandImage(W, H, thetaDeg, withBlob, curvature = 0, blobGap = 50, o = {}) {
   const d = new Uint8ClampedArray(W * H * 4), th = thetaDeg * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th);
-  const cx = W * 0.55, cy = H * 0.5, L = W * 0.55, sv = 6, rng = P.mulberry32(3), gs = P.gaussSource(rng);
+  const cx = W * 0.55, cy = H * 0.5, L = W * 0.55, sv = 6, rng = P.mulberry32(o.seed || 3), gs = P.gaussSource(rng);
+  const noise = o.noise === undefined ? 0.004 : o.noise;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const dx = x - cx, dy = y - cy, t = dx * ct + dy * st, s = -dx * st + dy * ct, tau = t / L + 0.5;
     let r = 0.02, g = 0.02, b = 0.02;
-    if (tau >= 0 && tau <= 1) {
+    if (tau >= 0 && tau <= 1 && !o.off) {
       const v = Math.exp(-0.5 * ((s - curvature * t * t) / sv) ** 2) * (0.35 + 0.65 * Math.sin(tau * 14) ** 2);
       r = 0.02 + v * (0.2 + 0.8 * tau); g = 0.02 + v * (1 - Math.abs(tau - 0.5) * 1.6); b = 0.02 + v * (1 - tau);
     }
     if (withBlob) { const bx = cx - (L / 2 + blobGap) * ct, by = cy - (L / 2 + blobGap) * st, d2 = (x - bx) ** 2 + (y - by) ** 2; const br = 3 * Math.exp(-d2 / (2 * 8 * 8)) + 0.25 * Math.exp(-Math.sqrt(d2) / 40); r += br; g += br; b += br; }
-    const o = (y * W + x) * 4, q = v => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)));
-    d[o] = q(r + 0.004 * gs()); d[o + 1] = q(g + 0.004 * gs()); d[o + 2] = q(b + 0.004 * gs()); d[o + 3] = 255;
+    if (o.stray) {            // жарық өшкенде де қалатын, жолақтың ішіндегі шағылыс (τ = 0.3)
+      const sx = cx + (0.3 - 0.5) * L * ct, sy = cy + (0.3 - 0.5) * L * st, br = o.stray * Math.exp(-((x - sx) ** 2 + (y - sy) ** 2) / (2 * 5 * 5));
+      r += br; g += br; b += br;
+    }
+    const k = (y * W + x) * 4, q = v => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)));
+    d[k] = q(r + noise * gs()); d[k + 1] = q(g + noise * gs()); d[k + 2] = q(b + noise * gs()); d[k + 3] = 255;
   }
   return { data: d, width: W, height: H };
 }
@@ -196,6 +202,42 @@ ok('verify: CFL көз класы (Hg + Tb/Eu) сызықтармен раста
   assert(ps.found / ps.expected.length >= 0.5, `табылғаны ${ps.found}/${ps.expected.length}`);   // сынақ профилінде Eu 593 мен 700 жоқ: 8 күтілгеннен ≤ 6 бар
   const bad = C.verify(cflProfile(cal.a, cal.b + 40, 760, 5, 32), { a: cal.a, b: cal.b }, 5, [{ sp: C.CFL_SPECIES, conc: 1 }], [], 8000).perSpecies[0];
   assert(bad.found < ps.found, 'ығысқан (40 нм) профильде сәйкестік төмендейді');
+});
+
+ok('сызықтық кадр мен нөлдік қараңғы кадр профильді өзгертпейді', () => {
+  const img = bandImage(480, 360, 6, false), roi = C.detectBand(img), a = C.extractProfile(img, roi);
+  const zero = C.toLinear({ data: new Uint8ClampedArray(480 * 360 * 4), width: 480, height: 360 });
+  [C.extractProfile(C.toLinear(img), roi), C.extractProfile(img, roi, { dark: zero })].forEach(b => {
+    assert.strictEqual(b.M, a.M);
+    for (let i = 0; i < a.M; i++) assert(Math.abs(a.p[i] - b.p[i]) < 1e-5 && Math.abs(a.R[i] - b.R[i]) < 1e-5, 'i=' + i);
+  });
+  assert.throws(() => C.extractProfile(img, roi, { dark: C.toLinear({ data: new Uint8ClampedArray(4), width: 1, height: 1 }) }), /өлшемі/);
+  assert.throws(() => C.addFrame(C.addFrame(null, img), { data: new Uint8ClampedArray(4), width: 1, height: 1 }), /өлшемі/);
+});
+
+const rmsOf = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s / a.length); };
+
+ok('16 кадрды орташалау кездейсоқ шуды азайтады', () => {
+  const clean = bandImage(480, 360, 4, false, 0, 50, { noise: 0 }), roi = C.detectBand(clean);
+  const noisy = f => bandImage(480, 360, 4, false, 0, 50, { noise: 0.03, seed: 50 + f });
+  // тәуелсіз екі өлшеудің айырмасы тек кездейсоқ шуды көрсетеді (қиылудың тұрақты ығысуы қысқарады)
+  const average = from => { let acc = null; for (let f = 0; f < 16; f++) acc = C.addFrame(acc, noisy(from + f)); return C.meanFrame(acc); };
+  const a = average(0), b = average(16);
+  assert.strictEqual(a.frames, 16);
+  const single = rmsOf(C.extractProfile(noisy(0), roi).p, C.extractProfile(noisy(1), roi).p);
+  const averaged = rmsOf(C.extractProfile(a, roi).p, C.extractProfile(b, roi).p);
+  assert(averaged < single / 3, `шу ${single.toFixed(4)} → ${averaged.toFixed(4)}`);
+});
+
+ok('қараңғы кадр жолақ ішіндегі шағылысты алып тастайды', () => {
+  const clean = bandImage(480, 360, 0, false), roi = C.detectBand(clean), ref = C.extractProfile(clean, roi);
+  const lit = bandImage(480, 360, 0, false, 0, 50, { stray: 0.35 });
+  const dark = C.toLinear(bandImage(480, 360, 0, false, 0, 50, { stray: 0.35, off: true, seed: 9 }));
+  const raw = C.extractProfile(lit, roi), fixed = C.extractProfile(lit, roi, { dark });
+  // шағылыс τ = 0.3 нүктесінде; қараңғы кадрсыз профиль сол жерде көтеріледі
+  const i = Math.round((480 * 0.55 * (0.3 - 0.5) + 480 * 0.55 - roi.cx - ref.t0) / ref.step);
+  assert(raw.p[i] - ref.p[i] > 0.1, 'шағылыс көрінуі керек: ' + (raw.p[i] - ref.p[i]).toFixed(3));
+  assert(Math.abs(fixed.p[i] - ref.p[i]) < 0.02, 'шегерілуі керек: ' + (fixed.p[i] - ref.p[i]).toFixed(3));
 });
 
 console.log(JSON.stringify({ ok: true, tests: n }));

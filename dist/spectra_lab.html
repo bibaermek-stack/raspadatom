@@ -268,6 +268,8 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .sec > .lbl { font-size: 11.5px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; display: block; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.field.cam-count { display: flex; align-items: center; gap: 6px; margin: 0; }
+.field.cam-count select { width: auto; }
 details > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
 
 /* ---------- спектр ---------- */
@@ -414,7 +416,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
+  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile, #camAverage, #camDark, #camDarkClear { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }
 
@@ -620,7 +622,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
           </div>
           <div class="scene-tools">
             <button class="btn small" id="camPickFile" type="button">Сурет таңдау</button>
-            <input id="camFile" type="file" accept="image/*" hidden>
+            <input id="camFile" type="file" accept="image/*" multiple hidden>
             <button class="btn small" id="camPickShot" type="button">Фото түсіру</button>
             <input id="camShot" type="file" accept="image/*" capture="environment" hidden>
             <button class="btn small" id="camLive" type="button">Камераны қосу</button>
@@ -632,6 +634,18 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
             <div class="row" style="margin-top:10px">
               <button class="btn small" id="camReshoot" type="button">Қайта түсіру</button>
               <span class="hint" id="camTruth"></span>
+            </div>
+            <div class="sec">
+              <span class="lbl">Өлшеу дәлдігі</span>
+              <div class="row">
+                <button class="btn small" id="camAverage" type="button">Кадрларды орташалау</button>
+                <label class="field cam-count">Кадр саны <select id="camAverageN"><option value="4">4</option><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option></select></label>
+              </div>
+              <div class="row" style="margin-top:8px">
+                <button class="btn small" id="camDark" type="button">Қараңғы кадрды алу</button>
+                <button class="btn small ghost" id="camDarkClear" type="button" hidden>Алып тастау</button>
+              </div>
+              <p class="hint" id="camPrecisionStatus" role="status" style="margin:8px 0 0">Орташалау кездейсоқ шуды азайтады. Қараңғы кадр (жарық көзі жабық) фон мен шағылыстарды алып тастайды: файлмен жұмыс істегенде алдымен жабық күйде түсірілген суретті жүктеп, «Қараңғы кадрды алу» басыңыз.</p>
             </div>
             <div class="sec">
               <span class="lbl">Жолақ (ROI)</span>
@@ -2739,18 +2753,53 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     return r;
   }
 
+  // ---------- сызықтық кадрлар: орташалау және қараңғы кадр ----------
+  // {width, height, lin: Float32Array(w·h·3), frames}. Мәндер сызықтық жарықта (sRGB декодталған), сондықтан орташалау мен шегеру дұрыс.
+  var SAT = LIN[250];
+  function addFrame(acc, img) {
+    var n = img.width * img.height, i, d = img.data;
+    if (!acc) acc = { width: img.width, height: img.height, lin: new Float32Array(n * 3), frames: 0 };
+    if (acc.width !== img.width || acc.height !== img.height) throw new Error('Кадрлардың өлшемі әртүрлі.');
+    var sum = acc.lin;
+    for (i = 0; i < n; i++) { sum[3 * i] += LIN[d[4 * i]]; sum[3 * i + 1] += LIN[d[4 * i + 1]]; sum[3 * i + 2] += LIN[d[4 * i + 2]]; }
+    acc.frames++;
+    return acc;
+  }
+  function meanFrame(acc) {
+    var lin = new Float32Array(acc.lin.length), k = 1 / acc.frames;
+    for (var i = 0; i < lin.length; i++) lin[i] = acc.lin[i] * k;
+    return { width: acc.width, height: acc.height, lin: lin, frames: acc.frames };
+  }
+  function toLinear(img) { return img.lin ? img : meanFrame(addFrame(null, img)); }
+
   // ---------- 2. профиль ----------
-  var smp = { r: 0, g: 0, b: 0 };
-  function sample(img, x, y) {
-    var W = img.width, H = img.height, d = img.data;
+  var smp = { r: 0, g: 0, b: 0, sat: 0 };
+  // img: RGBA кадр не сызықтық кадр; dark: сол өлшемді сызықтық қараңғы кадр (міндетті емес)
+  function sample(img, x, y, dark) {
+    var W = img.width, H = img.height;
     if (x < 0 || y < 0 || x > W - 1 || y > H - 1) return false;
     var x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(W - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1), fx = x - x0, fy = y - y0;
     var w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
-    var o00 = (y0 * W + x0) * 4, o10 = (y0 * W + x1) * 4, o01 = (y1 * W + x0) * 4, o11 = (y1 * W + x1) * 4;
-    smp.r = LIN[d[o00]] * w00 + LIN[d[o10]] * w10 + LIN[d[o01]] * w01 + LIN[d[o11]] * w11;
-    smp.g = LIN[d[o00 + 1]] * w00 + LIN[d[o10 + 1]] * w10 + LIN[d[o01 + 1]] * w01 + LIN[d[o11 + 1]] * w11;
-    smp.b = LIN[d[o00 + 2]] * w00 + LIN[d[o10 + 2]] * w10 + LIN[d[o01 + 2]] * w01 + LIN[d[o11 + 2]] * w11;
-    smp.sat = (d[o00] > 250 || d[o00 + 1] > 250 || d[o00 + 2] > 250) ? 1 : 0;
+    var p00 = y0 * W + x0, p10 = y0 * W + x1, p01 = y1 * W + x0, p11 = y1 * W + x1;
+    if (img.lin) {
+      var L = img.lin;
+      smp.r = L[3 * p00] * w00 + L[3 * p10] * w10 + L[3 * p01] * w01 + L[3 * p11] * w11;
+      smp.g = L[3 * p00 + 1] * w00 + L[3 * p10 + 1] * w10 + L[3 * p01 + 1] * w01 + L[3 * p11 + 1] * w11;
+      smp.b = L[3 * p00 + 2] * w00 + L[3 * p10 + 2] * w10 + L[3 * p01 + 2] * w01 + L[3 * p11 + 2] * w11;
+      smp.sat = (L[3 * p00] > SAT || L[3 * p00 + 1] > SAT || L[3 * p00 + 2] > SAT) ? 1 : 0;
+    } else {
+      var d = img.data, o00 = p00 * 4, o10 = p10 * 4, o01 = p01 * 4, o11 = p11 * 4;
+      smp.r = LIN[d[o00]] * w00 + LIN[d[o10]] * w10 + LIN[d[o01]] * w01 + LIN[d[o11]] * w11;
+      smp.g = LIN[d[o00 + 1]] * w00 + LIN[d[o10 + 1]] * w10 + LIN[d[o01 + 1]] * w01 + LIN[d[o11 + 1]] * w11;
+      smp.b = LIN[d[o00 + 2]] * w00 + LIN[d[o10 + 2]] * w10 + LIN[d[o01 + 2]] * w01 + LIN[d[o11 + 2]] * w11;
+      smp.sat = (d[o00] > 250 || d[o00 + 1] > 250 || d[o00 + 2] > 250) ? 1 : 0;
+    }
+    if (dark) {
+      var D = dark.lin;
+      smp.r -= D[3 * p00] * w00 + D[3 * p10] * w10 + D[3 * p01] * w01 + D[3 * p11] * w11;
+      smp.g -= D[3 * p00 + 1] * w00 + D[3 * p10 + 1] * w10 + D[3 * p01 + 1] * w01 + D[3 * p11 + 1] * w11;
+      smp.b -= D[3 * p00 + 2] * w00 + D[3 * p10 + 2] * w10 + D[3 * p01 + 2] * w01 + D[3 * p11 + 2] * w11;
+    }
     return true;
   }
   function boxSmooth(a, r) {
@@ -2776,7 +2825,10 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   }
 
   // roi бойынша профиль. -> {p (сызықтық, фон алынған), t (толық ажыратымдылық пикселі, ось бойымен), hue, sat, bg}
-  function extractProfile(img, roi) {
+  // opts.dark — қараңғы кадр (сызықтық): пиксель бойынша шегеріледі
+  function extractProfile(img, roi, opts) {
+    var dark = opts && opts.dark ? opts.dark : null;
+    if (dark && (dark.width !== img.width || dark.height !== img.height)) throw new Error('Қараңғы кадрдың өлшемі сәйкес емес.');
     var M = Math.max(32, Math.round(roi.t1 - roi.t0)), ct = Math.cos(roi.theta), st = Math.sin(roi.theta);
     var hv = Math.max(2.5, roi.hv), wide = Math.ceil(2.2 * hv), core = Math.max(1, Math.round(0.6 * hv));
     var p = new Float32Array(M), bg = new Float32Array(M), R = new Float32Array(M), G = new Float32Array(M), B = new Float32Array(M), sat = new Float32Array(M), sc = new Float32Array(M);
@@ -2786,9 +2838,10 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       var t = roi.t0 + j * (roi.t1 - roi.t0) / (M - 1), sw = 0, ss = 0;
       var center = bandOffset(roi, t);
       for (s = -radius; s <= radius; s++) {
-        if (!sample(img, roi.cx + t * ct - (s + center) * st, roi.cy + t * st + (s + center) * ct)) continue;
+        if (!sample(img, roi.cx + t * ct - (s + center) * st, roi.cy + t * st + (s + center) * ct, dark)) continue;
         var v = (smp.r + smp.g + smp.b) / 3;
         if (roi.curve) v = Math.max(smp.r, smp.g, smp.b) - Math.min(smp.r, smp.g, smp.b);
+        if (v < 0) v = 0;                 // қараңғы кадрды шегергенде теріс мән ауырлық центрін бұзбасын
         sw += v; ss += v * s;
       }
       sc[j] = sw > 0 ? ss / sw : 0;
@@ -2801,12 +2854,12 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       var center2 = bandOffset(roi, t2);
       for (s = -wide - Math.ceil(hv); s <= wide + Math.ceil(hv); s++) {
         var os = s - scs[j];
-        if (!sample(img, roi.cx + t2 * ct - (s + center2) * st, roi.cy + t2 * st + (s + center2) * ct)) continue;
+        if (!sample(img, roi.cx + t2 * ct - (s + center2) * st, roi.cy + t2 * st + (s + center2) * ct, dark)) continue;
         var vv = (smp.r + smp.g + smp.b) / 3;
         if (Math.abs(s - scs[j]) <= core) { a += vv; ar += smp.r; ag += smp.g; ab += smp.b; sa += smp.sat; an++; }
         else if (Math.abs(os) > 1.6 * hv && Math.abs(os) < 2.8 * hv + 4) bgv.push(vv);
       }
-      if (an) { p[j] = a / an; R[j] = ar / an; G[j] = ag / an; B[j] = ab / an; sat[j] = sa / an; }
+      if (an) { p[j] = a / an; R[j] = Math.max(0, ar / an); G[j] = Math.max(0, ag / an); B[j] = Math.max(0, ab / an); sat[j] = sa / an; }
       bg[j] = bgv.length ? median(bgv) : 0;
     }
     var bgs = boxSmooth(bg, Math.max(6, M >> 4));
@@ -3184,7 +3237,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   return {
     WIN_LO: WIN_LO, WIN_HI: WIN_HI, WIN_N: WIN_N, WIN_DX: WIN_DX, CFL_REF: CFL_REF, CFL_SPECIES: CFL_SPECIES, PHOSPHOR: PHOSPHOR,
     detectBand: detectBand, bandOffset: bandOffset, extractProfile: extractProfile, colorDirection: colorDirection,
-    findPeaks: findPeaks, gauss: gauss, calib2: calib2, autoCalibrateCFL: autoCalibrateCFL,
+    findPeaks: findPeaks, gauss: gauss, calib2: calib2, autoCalibrateCFL: autoCalibrateCFL, addFrame: addFrame, meanFrame: meanFrame, toLinear: toLinear,
     lam: lam, idx: idx, disp: disp, localDisp: localDisp, hueLambda: hueLambda, hueMap: hueMap, calibrateByHue: calibrateByHue,
     toModelInput: toModelInput, lineness: lineness, narrowPeaks: narrowPeaks, assess: assess, perturbCal: perturbCal, predictTTA: predictTTA, estimateFwhm: estimateFwhm, verify: verify, downLuma: downLuma
   };
@@ -3250,6 +3303,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   }
 
   // o: {W,H,fwhm, ...}; әр параметр кездейсоқ таңдалады, өзгертуге болады. -> {img, truth, geo, params}
+  // o.off — жарық көзі өшірулі (қараңғы кадр); o.noiseSeed — тек шуы басқа кадр (орташалауды көрсету үшін)
   function render(source, species, o, rng) {
     o = o || {};
     var W = o.W || 640, H = o.H || 480, by = byName(species), U = function (a, b) { return a + (b - a) * rng(); };
@@ -3288,20 +3342,25 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     var gain = peakLevel / peak;
     // нөлінші ретті жарқыл (шам өзі), ауа жарығы, виньетка, шу
     var bx = cx - Lb / 2 * ct - blobOff * ct, by2 = cy - Lb / 2 * st - blobOff * st, amb = U(0.004, 0.03), gradA = U(-0.4, 0.4), gradDir = U(0, 6.28);
+    // ауа жарығы бөлменікі: берілсе, барлық кадрда бірдей (кездейсоқ тізбек өзгермейді)
+    if (o.amb !== undefined) { amb = o.amb; gradA = o.gradA; gradDir = o.gradDir; }
     var read = o.read !== undefined ? o.read : U(0.002, 0.01), out = new Uint8ClampedArray(W * H * 4);
+    var gn = o.noiseSeed !== undefined ? P.gaussSource(P.mulberry32(o.noiseSeed)) : g;
+    var on = o.off ? 0 : 1;
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       var o3b = (y * W + x) * 3, d2 = ((x - bx) * (x - bx) + (y - by2) * (y - by2)), br = Math.exp(-d2 / (2 * blobR * blobR)) * 4 + 0.35 * Math.exp(-Math.sqrt(d2) / (blobR * 5));
       var rx = (x - W / 2) / (W / 2), ry = (y - H / 2) / (H / 2), vig = 1 - 0.28 * (rx * rx + ry * ry);
       var grad = 1 + gradA * 0.5 * (Math.cos(gradDir) * rx + Math.sin(gradDir) * ry);
       var base = amb * grad;
       for (var ch = 0; ch < 3; ch++) {
-        var v = (img[o3b + ch] * gain + br * (ch === 2 ? 0.9 : 1) * 0.5) * vig + base;
-        v += Math.sqrt(Math.max(v, 0)) * 0.012 * g() + read * g();
+        var v = (img[o3b + ch] * gain + br * (ch === 2 ? 0.9 : 1) * 0.5) * on * vig + base;
+        v += Math.sqrt(Math.max(v, 0)) * 0.012 * gn() + read * gn();
         out[(y * W + x) * 4 + ch] = Math.round(srgb(v) * 255);
       }
       out[(y * W + x) * 4 + 3] = 255;
     }
-    var geo = { cx: cx, cy: cy, theta: theta, Lb: Lb, lamLo: lamLo, lamHi: lamHi, flip: flip, sigv: sigv, curv: curv, fwhm: fwhm, cutR: cutR, blobR: blobR, blobOff: blobOff };
+    var geo = { cx: cx, cy: cy, theta: theta, Lb: Lb, lamLo: lamLo, lamHi: lamHi, flip: flip, sigv: sigv, curv: curv, fwhm: fwhm, cutR: cutR, blobR: blobR, blobOff: blobOff,
+                amb: amb, gradA: gradA, gradDir: gradDir };
     // (x,y) нүктесіне сәйкес шынайы толқын ұзындығы
     geo.lambdaAt = function (px, py) {
       var ddx = px - cx, ddy = py - cy, t = ddx * ct + ddy * st;
@@ -7941,7 +8000,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     img: null, roi: null, base: null, lock: false, prof: null, dir: { flip: false, conf: 0 },
     cal: null, calAxis: null, anchors: [{ x: null }, { x: null }], pick: 0, hover: null, zoom: null, selected: null, flipUser: null,
     ai: null, ver: null, fwhm: 4, live: null, frozen: false, label: '', source: '', drawing: false,
-    sim: { seed: 1, geo: null, src: null }, lastAI: 0, aiTimer: 0
+    sim: { seed: 1, geo: null, src: null, last: null }, lastAI: 0, aiTimer: 0,
+    lin: null, dark: null, darkOf: null, darkUsed: false, darkBad: false, acc: null, job: 0      // орташаланған кадр, қараңғы кадр, жиналып жатқан кадрлар
   };
 
   // ================= көрініс ауыстыру =================
@@ -7995,8 +8055,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   }
 
   // ================= кескінді жүктеу =================
-  function setImage(img, label, keepRoi) {
-    cs.img = img; cs.label = label || '';
+  function setImage(img, label, keepRoi, lin) {
+    cs.img = img; cs.label = label || ''; cs.lin = lin || null; cs.acc = null; cs.job++;
     if (!keepRoi) cs.flipUser = null;
     resetGraph();
     var cv = $('#camCanvas'); cv.width = img.width; cv.height = img.height;
@@ -8015,23 +8075,133 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     var id = x.getImageData(0, 0, cw, ch);
     return { data: id.data, width: cw, height: ch };
   }
+  // файлды ImageData-ға айналдыру (EXIF бағыты ескеріледі)
+  function decode(file) {
+    function viaImg() {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file), im = new Image();
+        im.onload = function () { resolve(toImageData(im, im.naturalWidth, im.naturalHeight)); URL.revokeObjectURL(url); };
+        im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Суретті оқи алмадым: JPG/PNG таңдаңыз')); };
+        im.src = url;
+      });
+    }
+    if (!window.createImageBitmap) return viaImg();
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) { return toImageData(bm, bm.width, bm.height); }).catch(viaImg);
+  }
+  function showFiles(img, label, lin) {
+    if (cs.source !== 'file') clearDark();
+    clearCalibration(); cs.source = 'file'; cs.lock = false; $('#camLock').checked = false;
+    setImage(img, label, false, lin);
+  }
   function loadFile(file) {
     if (!file) return;
     stopLive();
-    var done = function (src, w, h) {
-      clearCalibration(); cs.source = 'file'; cs.lock = false; $('#camLock').checked = false;
-      setImage(toImageData(src, w, h), file.name); updateStatus('Файл: ' + file.name);
-    };
-    if (window.createImageBitmap) {
-      createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) { done(bm, bm.width, bm.height); })
-        .catch(function () { viaImg(); });
-    } else viaImg();
-    function viaImg() {
-      var url = URL.createObjectURL(file), im = new Image();
-      im.onload = function () { done(im, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(url); };
-      im.onerror = function () { updateStatus('Суретті оқи алмадым: JPG/PNG таңдаңыз'); URL.revokeObjectURL(url); };
-      im.src = url;
+    var job = ++cs.job;
+    decode(file).then(function (img) {
+      if (job !== cs.job) return;
+      showFiles(img, file.name); updateStatus('Файл: ' + file.name);
+    }).catch(function (e) { updateStatus(e.message); });
+  }
+  // бір қондырғыдан алынған бірнеше сурет: сызықтық жарықта орташаланады
+  function loadFiles(files) {
+    stopLive();
+    var job = ++cs.job, first = null, acc = null;
+    files = files.slice(0, 32);
+    updateStatus(files.length + ' сурет оқылып жатыр…');
+    files.reduce(function (chain, file) {
+      return chain.then(function () {
+        return decode(file).then(function (img) { if (!first) first = img; acc = C.addFrame(acc, img); });
+      });
+    }, Promise.resolve()).then(function () {
+      if (job !== cs.job) return;
+      showFiles(first, files.length + ' сурет орташасы', C.meanFrame(acc));
+      updateStatus(files.length + ' сурет орташаланды');
+      precisionStatus(averagedText(files.length) + ' Қондырғы кадрлар арасында қозғалмаған болуы керек.');
+    }).catch(function (e) { updateStatus(e.message); });
+  }
+
+  // ================= орташалау және қараңғы кадр =================
+  function frameSource() { return cs.lin || cs.img; }
+  // қараңғы кадр тек өлшемі бірдей кадрға және өзінің шыққан суретінен басқаға қолданылады
+  function usableDark(src) { return cs.dark && cs.darkOf !== cs.img && cs.dark.width === src.width && cs.dark.height === src.height ? cs.dark : null; }
+  function profileOf(roi, check) {
+    var src = frameSource(), dark = usableDark(src);
+    cs.darkUsed = Boolean(dark);
+    if (!dark) cs.darkBad = false;
+    if (cs.dark && !dark && cs.darkOf !== cs.img) msg('#camPrecisionStatus', 'Қараңғы кадрдың өлшемі басқа, сондықтан қолданылмады: қайта алыңыз.', 'bad');
+    var prof = C.extractProfile(src, roi, { dark: dark });
+    if (dark && check) checkDark(prof, C.extractProfile(src, roi));
+    return prof;
+  }
+  // жарық көзі қосулы кезде түсірілген «қараңғы» кадр сигналдың бәрін шегеріп тастайды: ескертеміз
+  function checkDark(fixed, raw) {
+    var total = function (p) { var t = 0; for (var i = 0; i < p.length; i++) t += p[i]; return t; };
+    cs.darkBad = Math.max.apply(null, raw.p) > 0.08 && total(fixed.p) < 0.2 * total(raw.p);
+    if (cs.darkBad) msg('#camPrecisionStatus', 'Қараңғы кадрды шегергенде сигнал дерлік қалмады. Жарық көзі жабық кезде қайта алыңыз.', 'bad');
+  }
+  function updatePrecision() {
+    $('#camDarkClear').hidden = !cs.dark;
+    $('#camDark').textContent = cs.dark ? 'Қараңғы кадрды қайта алу' : 'Қараңғы кадрды алу';
+  }
+  function precisionStatus(text, cls) { msg('#camPrecisionStatus', text, cls); updatePrecision(); }
+  function clearDark() { cs.dark = cs.darkOf = null; updatePrecision(); }
+  function averagedText(n) { return n + ' кадр орташаланды: кездейсоқ шу шамамен ' + Math.sqrt(n).toFixed(1) + ' есе азаяды.'; }
+  function darkSaved(mean, of, text) {
+    cs.dark = mean; cs.darkOf = of || null;
+    precisionStatus(text || (of ? 'Бұл сурет қараңғы кадр ретінде сақталды. Енді жарық көзі қосылған суретті жүктеңіз.'
+      : 'Қараңғы кадр сақталды (' + mean.frames + ' кадр). Жарық көзін қайта қосыңыз.'));
+  }
+  // виртуал камера: сол кадрдың шуы басқа көшірмелері (қараңғы кадр үшін жарық көзі өшірулі)
+  function simulateFrames(n, extra, done) {
+    var last = cs.sim.last, job = ++cs.job, acc = null, k = 0;
+    (function step() {
+      if (job !== cs.job) return;
+      var r = CS.render(last.src, species, Object.assign({ noiseSeed: last.seed * 31 + k + 1 }, last.opts, extra), P.mulberry32(last.seed));
+      acc = C.addFrame(acc, r.img); k++;
+      precisionStatus('Кадр жиналып жатыр: ' + k + '/' + n);
+      if (k < n) setTimeout(step, 0); else done(C.meanFrame(acc));
+    })();
+  }
+  // тікелей камера: кадрлар liveLoop-та жиналады
+  function startCollect(mode) {
+    var n = +$('#camAverageN').value;
+    cs.lin = null; cs.frozen = false; $('#camFreeze').textContent = 'Қатыру';
+    // қараңғы кадр: ROI жарық кезінде бекітіледі, сосын жарық көзін жабуға 3 с беріледі
+    if (mode === 'dark' && cs.roi) lockRoi(true);
+    cs.acc = { mode: mode, n: n, sum: null, from: performance.now() + (mode === 'dark' ? 3000 : 0) };
+    precisionStatus(mode === 'dark' ? 'Жарық көзін жабыңыз: 3 с (ROI бекітілді).' : 'Кадр жиналып жатыр: 0/' + n);
+  }
+  function collect(img) {
+    var a = cs.acc, wait = a.from - performance.now();
+    if (wait > 0) { precisionStatus('Жарық көзін жабыңыз: ' + Math.ceil(wait / 1000) + ' с (ROI бекітілді).'); return; }
+    try { a.sum = C.addFrame(a.sum, img); }
+    catch (e) { a.sum = C.addFrame(null, img); }          // камера бұрылды: жинау басынан басталады
+    if (a.sum.frames < a.n) { precisionStatus('Кадр жиналып жатыр: ' + a.sum.frames + '/' + a.n + (a.mode === 'dark' ? ' (жарық көзі жабық)' : '')); return; }
+    cs.acc = null;
+    var mean = C.meanFrame(a.sum);
+    if (a.mode === 'dark') { darkSaved(mean); cs.prof = null; return; }
+    cs.lin = mean; cs.frozen = true; $('#camFreeze').textContent = 'Жалғастыру';
+    precisionStatus(averagedText(a.n) + ' Жалғастыру үшін «Жалғастыру» басыңыз.');
+    cs.prof = null; reprocess(true);
+  }
+  function doAverage() {
+    var n = +$('#camAverageN').value;
+    if (cs.live) { startCollect('average'); return; }
+    if (cs.source !== 'simulation' || !cs.sim.last) { precisionStatus('Файл үшін «Сурет таңдау» арқылы бірнеше суретті бірге таңдаңыз.'); return; }
+    simulateFrames(n, {}, function (mean) { cs.lin = mean; reprocess(true); precisionStatus(averagedText(n)); });
+  }
+  function doDark() {
+    if (cs.live) { startCollect('dark'); return; }
+    if (cs.source === 'simulation' && cs.sim.last) {
+      simulateFrames(4, { off: true }, function (mean) {
+        darkSaved(mean, null, 'Қараңғы кадр: виртуал жарық көзі өшірулі кезде түсірілген ' + mean.frames + ' кадр шегерілді.');
+        reprocess(true);
+      });
+      return;
     }
+    if (!cs.img) { precisionStatus('Алдымен жарық көзі жабық кезде сурет жүктеңіз.', 'bad'); return; }
+    darkSaved(cs.lin || C.toLinear(cs.img), cs.img);
+    reprocess(true);
   }
 
   // ================= виртуал камера =================
@@ -8049,13 +8219,17 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     if (newSetup || !cs.sim.geo) {
       cs.sim.seed = (cs.sim.seed || 1) + (newSetup ? 7 : 0);
       var g0 = CS.render(sources()[0], species, {}, P.mulberry32(cs.sim.seed * 7919)).geo;
-      cs.sim.geo = { theta: g0.theta * 180 / Math.PI, Lb: g0.Lb, cx: g0.cx, cy: g0.cy, sigv: g0.sigv, lamLo: g0.lamLo, lamHi: g0.lamHi, flip: g0.flip, fwhm: g0.fwhm, curv: g0.curv, cutR: g0.cutR, blobR: g0.blobR, blobOff: g0.blobOff };
+      cs.sim.geo = { theta: g0.theta * 180 / Math.PI, Lb: g0.Lb, cx: g0.cx, cy: g0.cy, sigv: g0.sigv, lamLo: g0.lamLo, lamHi: g0.lamHi, flip: g0.flip, fwhm: g0.fwhm, curv: g0.curv, cutR: g0.cutR, blobR: g0.blobR, blobOff: g0.blobOff,
+        amb: g0.amb, gradA: g0.gradA, gradDir: g0.gradDir };
     }
     if (newSetup || cs.source !== 'simulation') {
-      clearCalibration(); cs.lock = false; cs.roi = null; $('#camLock').checked = false;
+      clearCalibration(); clearDark(); cs.lock = false; cs.roi = null; $('#camLock').checked = false;
     }
     cs.source = 'simulation';
-    var o = cs.sim.geo, r = CS.render(src, species, { theta: o.theta, Lb: o.Lb, fixCx: o.cx, fixCy: o.cy, sigv: o.sigv, lamLo: o.lamLo, lamHi: o.lamHi, flip: o.flip, fwhm: o.fwhm, curv: o.curv, cutR: o.cutR, blobR: o.blobR, blobOff: o.blobOff }, rng);
+    var o = cs.sim.geo, seed = cs.sim.seed * 1000 + i * 17 + cs.sim.shot;
+    var opts = { theta: o.theta, Lb: o.Lb, fixCx: o.cx, fixCy: o.cy, sigv: o.sigv, lamLo: o.lamLo, lamHi: o.lamHi, flip: o.flip, fwhm: o.fwhm, curv: o.curv, cutR: o.cutR, blobR: o.blobR, blobOff: o.blobOff, amb: o.amb, gradA: o.gradA, gradDir: o.gradDir };
+    cs.sim.last = { src: src, opts: opts, seed: seed };
+    var r = CS.render(src, species, opts, rng);
     cs.sim.src = i;
     $$('#camSamples .chip').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.i === i ? 'true' : 'false'); });
     setImage(r.img, src.title, true);
@@ -8068,7 +8242,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     if (!cs.live) return;
     cs.live.stop = true;
     try { cs.live.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ештеңе */ }
-    cs.live = null; $('#camLive').textContent = 'Камераны қосу'; $('#camFreeze').hidden = true;
+    cs.live = null; cs.acc = null; $('#camLive').textContent = 'Камераны қосу'; $('#camFreeze').hidden = true;
     $('#camDrawRoi').disabled = false;
   }
   function startLive() {
@@ -8078,7 +8252,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (stream) {
       var v = $('#camVideo'); v.srcObject = stream; v.setAttribute('playsinline', ''); v.muted = true;
       return v.play().then(function () {
-        clearCalibration(); cs.source = 'live'; cs.label = 'Тікелей камера'; cs.roi = null;
+        clearCalibration(); clearDark(); cs.source = 'live'; cs.label = 'Тікелей камера'; cs.roi = null; cs.lin = null; cs.job++;
         resetGraph(); setDrawing(false); $('#camDrawRoi').disabled = true;
         cs.live = { stream: stream, stop: false, n: 0, last: 0 }; cs.frozen = false; cs.lock = false; $('#camLock').checked = false;
         $('#camLive').textContent = 'Камераны өшіру'; $('#camFreeze').hidden = false; $('#camFreeze').textContent = 'Қатыру';
@@ -8097,9 +8271,10 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       if (v.videoWidth) {
         var img = toImageData(v, v.videoWidth, v.videoHeight);
         cs.img = img; var cv = $('#camCanvas'); if (cv.width !== img.width) { cv.width = img.width; cv.height = img.height; }
-        if (!cs.lock && (L.n % 20 === 0 || !cs.roi)) { var roi = C.detectBand(img); if (roi) { cs.roi = roi; setRoiControls(roi); } }
+        var darkFrame = cs.acc && cs.acc.mode === 'dark';
+        if (!darkFrame && !cs.lock && (L.n % 20 === 0 || !cs.roi)) { var roi = C.detectBand(img); if (roi) { cs.roi = roi; setRoiControls(roi); } }
         L.n++;
-        reprocess(false, true);
+        if (cs.acc) { drawImage(); collect(img); } else reprocess(false, true);
       }
     }
     requestAnimationFrame(liveLoop);
@@ -8126,7 +8301,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       updateStatus('Спектр жолағы табылмады: суретті жарығырақ етіп, не ROI-ны қолмен баптаңыз');
       return;
     }
-    var prof = C.extractProfile(cs.img, r);
+    var prof = profileOf(r, full || (live && cs.live && cs.live.n % 10 === 0));
     if (cs.cal && !CAL.axisMatches(cs.calAxis, cs.img, r, prof)) {
       clearCalibration(); resetGraph();
       msg('#camCalMsg', 'Жолақ немесе кадр өлшемі өзгерді. Калибровканы қайта жасаңыз.');
@@ -8300,6 +8475,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     else if (a.cal.approx) pills += '<span class="pill warn">калибровка түс бойынша: шамамен ±15–20 нм</span> ';
     else pills += '<span class="pill ok">калибровка: ' + (a.cal.kind === 'cfl' ? 'CFL' : '2 нүкте') + (a.cal.c ? ', квадраттық' : '') + (a.cal.rms ? ', RMS ' + a.cal.rms.toFixed(1) + ' нм' : '') + '</span> ';
     pills += '<span class="pill">ажыратымдылық ≈ ' + cs.fwhm.toFixed(1) + ' нм</span> <span class="pill' + (a.continuum ? ' warn' : '') + '">сызықтылық ' + a.lin.toFixed(2) + '</span>';
+    if (cs.lin) pills += ' <span class="pill ok">' + cs.lin.frames + ' кадр орташасы</span>';
+    if (cs.darkUsed) pills += cs.darkBad ? ' <span class="pill warn">қараңғы кадр сигналды жойып жатыр</span>' : ' <span class="pill ok">қараңғы кадр шегерілді</span>';
     function candidateList(list) { return list.map(function (p) { return '<b>' + sname(p.name) + '</b>'; }).join(', '); }
     if (evidence.status === 'unknown') verdict = '<b>Құрамы белгісіз.</b> Анықтауға жеткілікті дәлел жиналмады.';
     else verdict = (evidence.status === 'partial' ? 'Жартылай анықталды. ' : '') + 'Спектр сызықтарымен қолдау тапқан түрлер: ' + candidateList(evidence.supported) + '.';
@@ -8390,7 +8567,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     var profile = CAL.listProfiles(window.localStorage).find(function (p) { return p.name === name; });
     if (!profile) throw new Error('Калибровка профилі табылмады.');
     var restored = CAL.restoreProfile(profile, cs.img);
-    var prof = C.extractProfile(cs.img, restored.roi);
+    var prof = profileOf(restored.roi);
     if (prof.M !== restored.length) throw new Error('Спектр осінің ұзындығы профильге сәйкес емес.');
     cs.roi = restored.roi; setRoiControls(cs.roi); cs.prof = prof;
     clearCalibration(); useCalibration(restored.cal);
@@ -8442,10 +8619,21 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     $('#camReshoot').addEventListener('click', function () { loadSample(cs.sim.src == null ? 0 : cs.sim.src, true); });
     $('#camPickFile').addEventListener('click', function () { $('#camFile').click(); });
     $('#camPickShot').addEventListener('click', function () { $('#camShot').click(); });
-    $('#camFile').addEventListener('change', function (e) { loadFile(e.target.files[0]); e.target.value = ''; });
+    $('#camFile').addEventListener('change', function (e) {
+      var files = Array.prototype.slice.call(e.target.files); e.target.value = '';
+      if (files.length > 1) loadFiles(files); else loadFile(files[0]);
+    });
     $('#camShot').addEventListener('change', function (e) { loadFile(e.target.files[0]); e.target.value = ''; });
     $('#camLive').addEventListener('click', startLive);
-    $('#camFreeze').addEventListener('click', function () { cs.frozen = !cs.frozen; this.textContent = cs.frozen ? 'Жалғастыру' : 'Қатыру'; });
+    $('#camFreeze').addEventListener('click', function () {
+      cs.frozen = !cs.frozen; this.textContent = cs.frozen ? 'Жалғастыру' : 'Қатыру';
+      if (!cs.frozen) { cs.lin = null; cs.acc = null; }
+    });
+    $('#camAverage').addEventListener('click', doAverage);
+    $('#camDark').addEventListener('click', doDark);
+    $('#camDarkClear').addEventListener('click', function () {
+      clearDark(); precisionStatus('Қараңғы кадр алып тасталды.'); reprocess(true);
+    });
     ['camAngle', 'camThick', 'camStart', 'camEnd'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () { lockRoi(true); roiLabels(); reprocess(true); });
     });

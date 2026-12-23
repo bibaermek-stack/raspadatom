@@ -259,18 +259,53 @@
     return r;
   }
 
+  // ---------- сызықтық кадрлар: орташалау және қараңғы кадр ----------
+  // {width, height, lin: Float32Array(w·h·3), frames}. Мәндер сызықтық жарықта (sRGB декодталған), сондықтан орташалау мен шегеру дұрыс.
+  var SAT = LIN[250];
+  function addFrame(acc, img) {
+    var n = img.width * img.height, i, d = img.data;
+    if (!acc) acc = { width: img.width, height: img.height, lin: new Float32Array(n * 3), frames: 0 };
+    if (acc.width !== img.width || acc.height !== img.height) throw new Error('Кадрлардың өлшемі әртүрлі.');
+    var sum = acc.lin;
+    for (i = 0; i < n; i++) { sum[3 * i] += LIN[d[4 * i]]; sum[3 * i + 1] += LIN[d[4 * i + 1]]; sum[3 * i + 2] += LIN[d[4 * i + 2]]; }
+    acc.frames++;
+    return acc;
+  }
+  function meanFrame(acc) {
+    var lin = new Float32Array(acc.lin.length), k = 1 / acc.frames;
+    for (var i = 0; i < lin.length; i++) lin[i] = acc.lin[i] * k;
+    return { width: acc.width, height: acc.height, lin: lin, frames: acc.frames };
+  }
+  function toLinear(img) { return img.lin ? img : meanFrame(addFrame(null, img)); }
+
   // ---------- 2. профиль ----------
-  var smp = { r: 0, g: 0, b: 0 };
-  function sample(img, x, y) {
-    var W = img.width, H = img.height, d = img.data;
+  var smp = { r: 0, g: 0, b: 0, sat: 0 };
+  // img: RGBA кадр не сызықтық кадр; dark: сол өлшемді сызықтық қараңғы кадр (міндетті емес)
+  function sample(img, x, y, dark) {
+    var W = img.width, H = img.height;
     if (x < 0 || y < 0 || x > W - 1 || y > H - 1) return false;
     var x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(W - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1), fx = x - x0, fy = y - y0;
     var w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
-    var o00 = (y0 * W + x0) * 4, o10 = (y0 * W + x1) * 4, o01 = (y1 * W + x0) * 4, o11 = (y1 * W + x1) * 4;
-    smp.r = LIN[d[o00]] * w00 + LIN[d[o10]] * w10 + LIN[d[o01]] * w01 + LIN[d[o11]] * w11;
-    smp.g = LIN[d[o00 + 1]] * w00 + LIN[d[o10 + 1]] * w10 + LIN[d[o01 + 1]] * w01 + LIN[d[o11 + 1]] * w11;
-    smp.b = LIN[d[o00 + 2]] * w00 + LIN[d[o10 + 2]] * w10 + LIN[d[o01 + 2]] * w01 + LIN[d[o11 + 2]] * w11;
-    smp.sat = (d[o00] > 250 || d[o00 + 1] > 250 || d[o00 + 2] > 250) ? 1 : 0;
+    var p00 = y0 * W + x0, p10 = y0 * W + x1, p01 = y1 * W + x0, p11 = y1 * W + x1;
+    if (img.lin) {
+      var L = img.lin;
+      smp.r = L[3 * p00] * w00 + L[3 * p10] * w10 + L[3 * p01] * w01 + L[3 * p11] * w11;
+      smp.g = L[3 * p00 + 1] * w00 + L[3 * p10 + 1] * w10 + L[3 * p01 + 1] * w01 + L[3 * p11 + 1] * w11;
+      smp.b = L[3 * p00 + 2] * w00 + L[3 * p10 + 2] * w10 + L[3 * p01 + 2] * w01 + L[3 * p11 + 2] * w11;
+      smp.sat = (L[3 * p00] > SAT || L[3 * p00 + 1] > SAT || L[3 * p00 + 2] > SAT) ? 1 : 0;
+    } else {
+      var d = img.data, o00 = p00 * 4, o10 = p10 * 4, o01 = p01 * 4, o11 = p11 * 4;
+      smp.r = LIN[d[o00]] * w00 + LIN[d[o10]] * w10 + LIN[d[o01]] * w01 + LIN[d[o11]] * w11;
+      smp.g = LIN[d[o00 + 1]] * w00 + LIN[d[o10 + 1]] * w10 + LIN[d[o01 + 1]] * w01 + LIN[d[o11 + 1]] * w11;
+      smp.b = LIN[d[o00 + 2]] * w00 + LIN[d[o10 + 2]] * w10 + LIN[d[o01 + 2]] * w01 + LIN[d[o11 + 2]] * w11;
+      smp.sat = (d[o00] > 250 || d[o00 + 1] > 250 || d[o00 + 2] > 250) ? 1 : 0;
+    }
+    if (dark) {
+      var D = dark.lin;
+      smp.r -= D[3 * p00] * w00 + D[3 * p10] * w10 + D[3 * p01] * w01 + D[3 * p11] * w11;
+      smp.g -= D[3 * p00 + 1] * w00 + D[3 * p10 + 1] * w10 + D[3 * p01 + 1] * w01 + D[3 * p11 + 1] * w11;
+      smp.b -= D[3 * p00 + 2] * w00 + D[3 * p10 + 2] * w10 + D[3 * p01 + 2] * w01 + D[3 * p11 + 2] * w11;
+    }
     return true;
   }
   function boxSmooth(a, r) {
@@ -296,7 +331,10 @@
   }
 
   // roi бойынша профиль. -> {p (сызықтық, фон алынған), t (толық ажыратымдылық пикселі, ось бойымен), hue, sat, bg}
-  function extractProfile(img, roi) {
+  // opts.dark — қараңғы кадр (сызықтық): пиксель бойынша шегеріледі
+  function extractProfile(img, roi, opts) {
+    var dark = opts && opts.dark ? opts.dark : null;
+    if (dark && (dark.width !== img.width || dark.height !== img.height)) throw new Error('Қараңғы кадрдың өлшемі сәйкес емес.');
     var M = Math.max(32, Math.round(roi.t1 - roi.t0)), ct = Math.cos(roi.theta), st = Math.sin(roi.theta);
     var hv = Math.max(2.5, roi.hv), wide = Math.ceil(2.2 * hv), core = Math.max(1, Math.round(0.6 * hv));
     var p = new Float32Array(M), bg = new Float32Array(M), R = new Float32Array(M), G = new Float32Array(M), B = new Float32Array(M), sat = new Float32Array(M), sc = new Float32Array(M);
@@ -306,9 +344,10 @@
       var t = roi.t0 + j * (roi.t1 - roi.t0) / (M - 1), sw = 0, ss = 0;
       var center = bandOffset(roi, t);
       for (s = -radius; s <= radius; s++) {
-        if (!sample(img, roi.cx + t * ct - (s + center) * st, roi.cy + t * st + (s + center) * ct)) continue;
+        if (!sample(img, roi.cx + t * ct - (s + center) * st, roi.cy + t * st + (s + center) * ct, dark)) continue;
         var v = (smp.r + smp.g + smp.b) / 3;
         if (roi.curve) v = Math.max(smp.r, smp.g, smp.b) - Math.min(smp.r, smp.g, smp.b);
+        if (v < 0) v = 0;                 // қараңғы кадрды шегергенде теріс мән ауырлық центрін бұзбасын
         sw += v; ss += v * s;
       }
       sc[j] = sw > 0 ? ss / sw : 0;
@@ -321,12 +360,12 @@
       var center2 = bandOffset(roi, t2);
       for (s = -wide - Math.ceil(hv); s <= wide + Math.ceil(hv); s++) {
         var os = s - scs[j];
-        if (!sample(img, roi.cx + t2 * ct - (s + center2) * st, roi.cy + t2 * st + (s + center2) * ct)) continue;
+        if (!sample(img, roi.cx + t2 * ct - (s + center2) * st, roi.cy + t2 * st + (s + center2) * ct, dark)) continue;
         var vv = (smp.r + smp.g + smp.b) / 3;
         if (Math.abs(s - scs[j]) <= core) { a += vv; ar += smp.r; ag += smp.g; ab += smp.b; sa += smp.sat; an++; }
         else if (Math.abs(os) > 1.6 * hv && Math.abs(os) < 2.8 * hv + 4) bgv.push(vv);
       }
-      if (an) { p[j] = a / an; R[j] = ar / an; G[j] = ag / an; B[j] = ab / an; sat[j] = sa / an; }
+      if (an) { p[j] = a / an; R[j] = Math.max(0, ar / an); G[j] = Math.max(0, ag / an); B[j] = Math.max(0, ab / an); sat[j] = sa / an; }
       bg[j] = bgv.length ? median(bgv) : 0;
     }
     var bgs = boxSmooth(bg, Math.max(6, M >> 4));
@@ -704,7 +743,7 @@
   return {
     WIN_LO: WIN_LO, WIN_HI: WIN_HI, WIN_N: WIN_N, WIN_DX: WIN_DX, CFL_REF: CFL_REF, CFL_SPECIES: CFL_SPECIES, PHOSPHOR: PHOSPHOR,
     detectBand: detectBand, bandOffset: bandOffset, extractProfile: extractProfile, colorDirection: colorDirection,
-    findPeaks: findPeaks, gauss: gauss, calib2: calib2, autoCalibrateCFL: autoCalibrateCFL,
+    findPeaks: findPeaks, gauss: gauss, calib2: calib2, autoCalibrateCFL: autoCalibrateCFL, addFrame: addFrame, meanFrame: meanFrame, toLinear: toLinear,
     lam: lam, idx: idx, disp: disp, localDisp: localDisp, hueLambda: hueLambda, hueMap: hueMap, calibrateByHue: calibrateByHue,
     toModelInput: toModelInput, lineness: lineness, narrowPeaks: narrowPeaks, assess: assess, perturbCal: perturbCal, predictTTA: predictTTA, estimateFwhm: estimateFwhm, verify: verify, downLuma: downLuma
   };

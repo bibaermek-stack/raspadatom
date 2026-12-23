@@ -31,7 +31,8 @@
     img: null, roi: null, base: null, lock: false, prof: null, dir: { flip: false, conf: 0 },
     cal: null, calAxis: null, anchors: [{ x: null }, { x: null }], pick: 0, hover: null, zoom: null, selected: null, flipUser: null,
     ai: null, ver: null, fwhm: 4, live: null, frozen: false, label: '', source: '', drawing: false,
-    sim: { seed: 1, geo: null, src: null }, lastAI: 0, aiTimer: 0
+    sim: { seed: 1, geo: null, src: null, last: null }, lastAI: 0, aiTimer: 0,
+    lin: null, dark: null, darkOf: null, darkUsed: false, darkBad: false, acc: null, job: 0      // орташаланған кадр, қараңғы кадр, жиналып жатқан кадрлар
   };
 
   // ================= көрініс ауыстыру =================
@@ -85,8 +86,8 @@
   }
 
   // ================= кескінді жүктеу =================
-  function setImage(img, label, keepRoi) {
-    cs.img = img; cs.label = label || '';
+  function setImage(img, label, keepRoi, lin) {
+    cs.img = img; cs.label = label || ''; cs.lin = lin || null; cs.acc = null; cs.job++;
     if (!keepRoi) cs.flipUser = null;
     resetGraph();
     var cv = $('#camCanvas'); cv.width = img.width; cv.height = img.height;
@@ -105,23 +106,133 @@
     var id = x.getImageData(0, 0, cw, ch);
     return { data: id.data, width: cw, height: ch };
   }
+  // файлды ImageData-ға айналдыру (EXIF бағыты ескеріледі)
+  function decode(file) {
+    function viaImg() {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file), im = new Image();
+        im.onload = function () { resolve(toImageData(im, im.naturalWidth, im.naturalHeight)); URL.revokeObjectURL(url); };
+        im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Суретті оқи алмадым: JPG/PNG таңдаңыз')); };
+        im.src = url;
+      });
+    }
+    if (!window.createImageBitmap) return viaImg();
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) { return toImageData(bm, bm.width, bm.height); }).catch(viaImg);
+  }
+  function showFiles(img, label, lin) {
+    if (cs.source !== 'file') clearDark();
+    clearCalibration(); cs.source = 'file'; cs.lock = false; $('#camLock').checked = false;
+    setImage(img, label, false, lin);
+  }
   function loadFile(file) {
     if (!file) return;
     stopLive();
-    var done = function (src, w, h) {
-      clearCalibration(); cs.source = 'file'; cs.lock = false; $('#camLock').checked = false;
-      setImage(toImageData(src, w, h), file.name); updateStatus('Файл: ' + file.name);
-    };
-    if (window.createImageBitmap) {
-      createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) { done(bm, bm.width, bm.height); })
-        .catch(function () { viaImg(); });
-    } else viaImg();
-    function viaImg() {
-      var url = URL.createObjectURL(file), im = new Image();
-      im.onload = function () { done(im, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(url); };
-      im.onerror = function () { updateStatus('Суретті оқи алмадым: JPG/PNG таңдаңыз'); URL.revokeObjectURL(url); };
-      im.src = url;
+    var job = ++cs.job;
+    decode(file).then(function (img) {
+      if (job !== cs.job) return;
+      showFiles(img, file.name); updateStatus('Файл: ' + file.name);
+    }).catch(function (e) { updateStatus(e.message); });
+  }
+  // бір қондырғыдан алынған бірнеше сурет: сызықтық жарықта орташаланады
+  function loadFiles(files) {
+    stopLive();
+    var job = ++cs.job, first = null, acc = null;
+    files = files.slice(0, 32);
+    updateStatus(files.length + ' сурет оқылып жатыр…');
+    files.reduce(function (chain, file) {
+      return chain.then(function () {
+        return decode(file).then(function (img) { if (!first) first = img; acc = C.addFrame(acc, img); });
+      });
+    }, Promise.resolve()).then(function () {
+      if (job !== cs.job) return;
+      showFiles(first, files.length + ' сурет орташасы', C.meanFrame(acc));
+      updateStatus(files.length + ' сурет орташаланды');
+      precisionStatus(averagedText(files.length) + ' Қондырғы кадрлар арасында қозғалмаған болуы керек.');
+    }).catch(function (e) { updateStatus(e.message); });
+  }
+
+  // ================= орташалау және қараңғы кадр =================
+  function frameSource() { return cs.lin || cs.img; }
+  // қараңғы кадр тек өлшемі бірдей кадрға және өзінің шыққан суретінен басқаға қолданылады
+  function usableDark(src) { return cs.dark && cs.darkOf !== cs.img && cs.dark.width === src.width && cs.dark.height === src.height ? cs.dark : null; }
+  function profileOf(roi, check) {
+    var src = frameSource(), dark = usableDark(src);
+    cs.darkUsed = Boolean(dark);
+    if (!dark) cs.darkBad = false;
+    if (cs.dark && !dark && cs.darkOf !== cs.img) msg('#camPrecisionStatus', 'Қараңғы кадрдың өлшемі басқа, сондықтан қолданылмады: қайта алыңыз.', 'bad');
+    var prof = C.extractProfile(src, roi, { dark: dark });
+    if (dark && check) checkDark(prof, C.extractProfile(src, roi));
+    return prof;
+  }
+  // жарық көзі қосулы кезде түсірілген «қараңғы» кадр сигналдың бәрін шегеріп тастайды: ескертеміз
+  function checkDark(fixed, raw) {
+    var total = function (p) { var t = 0; for (var i = 0; i < p.length; i++) t += p[i]; return t; };
+    cs.darkBad = Math.max.apply(null, raw.p) > 0.08 && total(fixed.p) < 0.2 * total(raw.p);
+    if (cs.darkBad) msg('#camPrecisionStatus', 'Қараңғы кадрды шегергенде сигнал дерлік қалмады. Жарық көзі жабық кезде қайта алыңыз.', 'bad');
+  }
+  function updatePrecision() {
+    $('#camDarkClear').hidden = !cs.dark;
+    $('#camDark').textContent = cs.dark ? 'Қараңғы кадрды қайта алу' : 'Қараңғы кадрды алу';
+  }
+  function precisionStatus(text, cls) { msg('#camPrecisionStatus', text, cls); updatePrecision(); }
+  function clearDark() { cs.dark = cs.darkOf = null; updatePrecision(); }
+  function averagedText(n) { return n + ' кадр орташаланды: кездейсоқ шу шамамен ' + Math.sqrt(n).toFixed(1) + ' есе азаяды.'; }
+  function darkSaved(mean, of, text) {
+    cs.dark = mean; cs.darkOf = of || null;
+    precisionStatus(text || (of ? 'Бұл сурет қараңғы кадр ретінде сақталды. Енді жарық көзі қосылған суретті жүктеңіз.'
+      : 'Қараңғы кадр сақталды (' + mean.frames + ' кадр). Жарық көзін қайта қосыңыз.'));
+  }
+  // виртуал камера: сол кадрдың шуы басқа көшірмелері (қараңғы кадр үшін жарық көзі өшірулі)
+  function simulateFrames(n, extra, done) {
+    var last = cs.sim.last, job = ++cs.job, acc = null, k = 0;
+    (function step() {
+      if (job !== cs.job) return;
+      var r = CS.render(last.src, species, Object.assign({ noiseSeed: last.seed * 31 + k + 1 }, last.opts, extra), P.mulberry32(last.seed));
+      acc = C.addFrame(acc, r.img); k++;
+      precisionStatus('Кадр жиналып жатыр: ' + k + '/' + n);
+      if (k < n) setTimeout(step, 0); else done(C.meanFrame(acc));
+    })();
+  }
+  // тікелей камера: кадрлар liveLoop-та жиналады
+  function startCollect(mode) {
+    var n = +$('#camAverageN').value;
+    cs.lin = null; cs.frozen = false; $('#camFreeze').textContent = 'Қатыру';
+    // қараңғы кадр: ROI жарық кезінде бекітіледі, сосын жарық көзін жабуға 3 с беріледі
+    if (mode === 'dark' && cs.roi) lockRoi(true);
+    cs.acc = { mode: mode, n: n, sum: null, from: performance.now() + (mode === 'dark' ? 3000 : 0) };
+    precisionStatus(mode === 'dark' ? 'Жарық көзін жабыңыз: 3 с (ROI бекітілді).' : 'Кадр жиналып жатыр: 0/' + n);
+  }
+  function collect(img) {
+    var a = cs.acc, wait = a.from - performance.now();
+    if (wait > 0) { precisionStatus('Жарық көзін жабыңыз: ' + Math.ceil(wait / 1000) + ' с (ROI бекітілді).'); return; }
+    try { a.sum = C.addFrame(a.sum, img); }
+    catch (e) { a.sum = C.addFrame(null, img); }          // камера бұрылды: жинау басынан басталады
+    if (a.sum.frames < a.n) { precisionStatus('Кадр жиналып жатыр: ' + a.sum.frames + '/' + a.n + (a.mode === 'dark' ? ' (жарық көзі жабық)' : '')); return; }
+    cs.acc = null;
+    var mean = C.meanFrame(a.sum);
+    if (a.mode === 'dark') { darkSaved(mean); cs.prof = null; return; }
+    cs.lin = mean; cs.frozen = true; $('#camFreeze').textContent = 'Жалғастыру';
+    precisionStatus(averagedText(a.n) + ' Жалғастыру үшін «Жалғастыру» басыңыз.');
+    cs.prof = null; reprocess(true);
+  }
+  function doAverage() {
+    var n = +$('#camAverageN').value;
+    if (cs.live) { startCollect('average'); return; }
+    if (cs.source !== 'simulation' || !cs.sim.last) { precisionStatus('Файл үшін «Сурет таңдау» арқылы бірнеше суретті бірге таңдаңыз.'); return; }
+    simulateFrames(n, {}, function (mean) { cs.lin = mean; reprocess(true); precisionStatus(averagedText(n)); });
+  }
+  function doDark() {
+    if (cs.live) { startCollect('dark'); return; }
+    if (cs.source === 'simulation' && cs.sim.last) {
+      simulateFrames(4, { off: true }, function (mean) {
+        darkSaved(mean, null, 'Қараңғы кадр: виртуал жарық көзі өшірулі кезде түсірілген ' + mean.frames + ' кадр шегерілді.');
+        reprocess(true);
+      });
+      return;
     }
+    if (!cs.img) { precisionStatus('Алдымен жарық көзі жабық кезде сурет жүктеңіз.', 'bad'); return; }
+    darkSaved(cs.lin || C.toLinear(cs.img), cs.img);
+    reprocess(true);
   }
 
   // ================= виртуал камера =================
@@ -139,13 +250,17 @@
     if (newSetup || !cs.sim.geo) {
       cs.sim.seed = (cs.sim.seed || 1) + (newSetup ? 7 : 0);
       var g0 = CS.render(sources()[0], species, {}, P.mulberry32(cs.sim.seed * 7919)).geo;
-      cs.sim.geo = { theta: g0.theta * 180 / Math.PI, Lb: g0.Lb, cx: g0.cx, cy: g0.cy, sigv: g0.sigv, lamLo: g0.lamLo, lamHi: g0.lamHi, flip: g0.flip, fwhm: g0.fwhm, curv: g0.curv, cutR: g0.cutR, blobR: g0.blobR, blobOff: g0.blobOff };
+      cs.sim.geo = { theta: g0.theta * 180 / Math.PI, Lb: g0.Lb, cx: g0.cx, cy: g0.cy, sigv: g0.sigv, lamLo: g0.lamLo, lamHi: g0.lamHi, flip: g0.flip, fwhm: g0.fwhm, curv: g0.curv, cutR: g0.cutR, blobR: g0.blobR, blobOff: g0.blobOff,
+        amb: g0.amb, gradA: g0.gradA, gradDir: g0.gradDir };
     }
     if (newSetup || cs.source !== 'simulation') {
-      clearCalibration(); cs.lock = false; cs.roi = null; $('#camLock').checked = false;
+      clearCalibration(); clearDark(); cs.lock = false; cs.roi = null; $('#camLock').checked = false;
     }
     cs.source = 'simulation';
-    var o = cs.sim.geo, r = CS.render(src, species, { theta: o.theta, Lb: o.Lb, fixCx: o.cx, fixCy: o.cy, sigv: o.sigv, lamLo: o.lamLo, lamHi: o.lamHi, flip: o.flip, fwhm: o.fwhm, curv: o.curv, cutR: o.cutR, blobR: o.blobR, blobOff: o.blobOff }, rng);
+    var o = cs.sim.geo, seed = cs.sim.seed * 1000 + i * 17 + cs.sim.shot;
+    var opts = { theta: o.theta, Lb: o.Lb, fixCx: o.cx, fixCy: o.cy, sigv: o.sigv, lamLo: o.lamLo, lamHi: o.lamHi, flip: o.flip, fwhm: o.fwhm, curv: o.curv, cutR: o.cutR, blobR: o.blobR, blobOff: o.blobOff, amb: o.amb, gradA: o.gradA, gradDir: o.gradDir };
+    cs.sim.last = { src: src, opts: opts, seed: seed };
+    var r = CS.render(src, species, opts, rng);
     cs.sim.src = i;
     $$('#camSamples .chip').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.i === i ? 'true' : 'false'); });
     setImage(r.img, src.title, true);
@@ -158,7 +273,7 @@
     if (!cs.live) return;
     cs.live.stop = true;
     try { cs.live.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ештеңе */ }
-    cs.live = null; $('#camLive').textContent = 'Камераны қосу'; $('#camFreeze').hidden = true;
+    cs.live = null; cs.acc = null; $('#camLive').textContent = 'Камераны қосу'; $('#camFreeze').hidden = true;
     $('#camDrawRoi').disabled = false;
   }
   function startLive() {
@@ -168,7 +283,7 @@
     md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (stream) {
       var v = $('#camVideo'); v.srcObject = stream; v.setAttribute('playsinline', ''); v.muted = true;
       return v.play().then(function () {
-        clearCalibration(); cs.source = 'live'; cs.label = 'Тікелей камера'; cs.roi = null;
+        clearCalibration(); clearDark(); cs.source = 'live'; cs.label = 'Тікелей камера'; cs.roi = null; cs.lin = null; cs.job++;
         resetGraph(); setDrawing(false); $('#camDrawRoi').disabled = true;
         cs.live = { stream: stream, stop: false, n: 0, last: 0 }; cs.frozen = false; cs.lock = false; $('#camLock').checked = false;
         $('#camLive').textContent = 'Камераны өшіру'; $('#camFreeze').hidden = false; $('#camFreeze').textContent = 'Қатыру';
@@ -187,9 +302,10 @@
       if (v.videoWidth) {
         var img = toImageData(v, v.videoWidth, v.videoHeight);
         cs.img = img; var cv = $('#camCanvas'); if (cv.width !== img.width) { cv.width = img.width; cv.height = img.height; }
-        if (!cs.lock && (L.n % 20 === 0 || !cs.roi)) { var roi = C.detectBand(img); if (roi) { cs.roi = roi; setRoiControls(roi); } }
+        var darkFrame = cs.acc && cs.acc.mode === 'dark';
+        if (!darkFrame && !cs.lock && (L.n % 20 === 0 || !cs.roi)) { var roi = C.detectBand(img); if (roi) { cs.roi = roi; setRoiControls(roi); } }
         L.n++;
-        reprocess(false, true);
+        if (cs.acc) { drawImage(); collect(img); } else reprocess(false, true);
       }
     }
     requestAnimationFrame(liveLoop);
@@ -216,7 +332,7 @@
       updateStatus('Спектр жолағы табылмады: суретті жарығырақ етіп, не ROI-ны қолмен баптаңыз');
       return;
     }
-    var prof = C.extractProfile(cs.img, r);
+    var prof = profileOf(r, full || (live && cs.live && cs.live.n % 10 === 0));
     if (cs.cal && !CAL.axisMatches(cs.calAxis, cs.img, r, prof)) {
       clearCalibration(); resetGraph();
       msg('#camCalMsg', 'Жолақ немесе кадр өлшемі өзгерді. Калибровканы қайта жасаңыз.');
@@ -390,6 +506,8 @@
     else if (a.cal.approx) pills += '<span class="pill warn">калибровка түс бойынша: шамамен ±15–20 нм</span> ';
     else pills += '<span class="pill ok">калибровка: ' + (a.cal.kind === 'cfl' ? 'CFL' : '2 нүкте') + (a.cal.c ? ', квадраттық' : '') + (a.cal.rms ? ', RMS ' + a.cal.rms.toFixed(1) + ' нм' : '') + '</span> ';
     pills += '<span class="pill">ажыратымдылық ≈ ' + cs.fwhm.toFixed(1) + ' нм</span> <span class="pill' + (a.continuum ? ' warn' : '') + '">сызықтылық ' + a.lin.toFixed(2) + '</span>';
+    if (cs.lin) pills += ' <span class="pill ok">' + cs.lin.frames + ' кадр орташасы</span>';
+    if (cs.darkUsed) pills += cs.darkBad ? ' <span class="pill warn">қараңғы кадр сигналды жойып жатыр</span>' : ' <span class="pill ok">қараңғы кадр шегерілді</span>';
     function candidateList(list) { return list.map(function (p) { return '<b>' + sname(p.name) + '</b>'; }).join(', '); }
     if (evidence.status === 'unknown') verdict = '<b>Құрамы белгісіз.</b> Анықтауға жеткілікті дәлел жиналмады.';
     else verdict = (evidence.status === 'partial' ? 'Жартылай анықталды. ' : '') + 'Спектр сызықтарымен қолдау тапқан түрлер: ' + candidateList(evidence.supported) + '.';
@@ -480,7 +598,7 @@
     var profile = CAL.listProfiles(window.localStorage).find(function (p) { return p.name === name; });
     if (!profile) throw new Error('Калибровка профилі табылмады.');
     var restored = CAL.restoreProfile(profile, cs.img);
-    var prof = C.extractProfile(cs.img, restored.roi);
+    var prof = profileOf(restored.roi);
     if (prof.M !== restored.length) throw new Error('Спектр осінің ұзындығы профильге сәйкес емес.');
     cs.roi = restored.roi; setRoiControls(cs.roi); cs.prof = prof;
     clearCalibration(); useCalibration(restored.cal);
@@ -532,10 +650,21 @@
     $('#camReshoot').addEventListener('click', function () { loadSample(cs.sim.src == null ? 0 : cs.sim.src, true); });
     $('#camPickFile').addEventListener('click', function () { $('#camFile').click(); });
     $('#camPickShot').addEventListener('click', function () { $('#camShot').click(); });
-    $('#camFile').addEventListener('change', function (e) { loadFile(e.target.files[0]); e.target.value = ''; });
+    $('#camFile').addEventListener('change', function (e) {
+      var files = Array.prototype.slice.call(e.target.files); e.target.value = '';
+      if (files.length > 1) loadFiles(files); else loadFile(files[0]);
+    });
     $('#camShot').addEventListener('change', function (e) { loadFile(e.target.files[0]); e.target.value = ''; });
     $('#camLive').addEventListener('click', startLive);
-    $('#camFreeze').addEventListener('click', function () { cs.frozen = !cs.frozen; this.textContent = cs.frozen ? 'Жалғастыру' : 'Қатыру'; });
+    $('#camFreeze').addEventListener('click', function () {
+      cs.frozen = !cs.frozen; this.textContent = cs.frozen ? 'Жалғастыру' : 'Қатыру';
+      if (!cs.frozen) { cs.lin = null; cs.acc = null; }
+    });
+    $('#camAverage').addEventListener('click', doAverage);
+    $('#camDark').addEventListener('click', doDark);
+    $('#camDarkClear').addEventListener('click', function () {
+      clearDark(); precisionStatus('Қараңғы кадр алып тасталды.'); reprocess(true);
+    });
     ['camAngle', 'camThick', 'camStart', 'camEnd'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () { lockRoi(true); roiLabels(); reprocess(true); });
     });

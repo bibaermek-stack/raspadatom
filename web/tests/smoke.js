@@ -14,6 +14,8 @@ const { writePNG } = require('./png.js');
 const D = require('../data/lines.js'), PH = require('../js/physics.js'), CSIM = require('../js/camsim.js');
 const simImg = CSIM.render(CSIM.SOURCES.find(s => s.id === 'ne'), D.species, {}, PH.mulberry32(21)).img;
 const pngPath = path.join(tmp, 'ne.png'); writePNG(pngPath, simImg.data, simImg.width, simImg.height);
+const png2 = path.join(tmp, 'ne2.png'), img2 = CSIM.render(CSIM.SOURCES.find(s => s.id === 'ne'), D.species, { noiseSeed: 7 }, PH.mulberry32(21)).img;
+writePNG(png2, img2.data, img2.width, img2.height);
 const y4mPath = path.join(tmp, 'ne.y4m');
 require('child_process').execFileSync('node', [path.join(__dirname, 'make_y4m.js'), y4mPath, 'ne'], { stdio: 'ignore' });
 const fail = [];
@@ -150,8 +152,26 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     check(await page.locator('#camAiBody .bar').count() > 3, name + ': қолмен ROI-дан кейін ЖИ жоқ');
     await page.setInputFiles('#camFile', pngPath); await page.waitForTimeout(500);
     check(/ne\.png/.test(await page.textContent('#camStatus')), name + ': PNG жүктелмеді: ' + await page.textContent('#camStatus'));
+    // орташалау мен қараңғы кадр: виртуал камера, бірнеше файл, тікелей камера
+    const precision = () => page.textContent('#camPrecisionStatus'), pills = () => page.textContent('#camAiBody');
+    const until = re => page.waitForFunction(src => new RegExp(src).test(document.querySelector('#camPrecisionStatus').textContent), re.source, { timeout: 30000 });
+    await page.selectOption('#camAverageN', '4');
+    await page.locator('#camSamples .chip').first().click(); await page.waitForTimeout(200);
+    await page.click('#camAverage'); await until(/4 кадр орташаланды/); await page.waitForTimeout(400);
+    check(/4 кадр орташасы/.test(await pills()), name + ': орташалау белгісі жоқ');
+    await page.click('#camDark'); await until(/шегерілді/); await page.waitForTimeout(400);
+    check(/қараңғы кадр шегерілді/.test(await pills()) && await page.isVisible('#camDarkClear'), name + ': қараңғы кадр қолданылмады: ' + await precision());
+    await page.click('#camDarkClear'); await page.waitForTimeout(300);
+    check(!/қараңғы кадр/.test(await pills()), name + ': қараңғы кадр алынып тасталмады');
+    await page.setInputFiles('#camFile', [pngPath, png2]); await page.waitForTimeout(600);
+    check(/2 сурет орташаланды/.test(await page.textContent('#camStatus')), name + ': бірнеше сурет орташаланбады: ' + await page.textContent('#camStatus'));
     await page.click('#camLive'); await page.waitForTimeout(2500);
     check(/Тікелей камера/.test(await page.textContent('#camStatus')), name + ': тікелей камера іске қосылмады: ' + await page.textContent('#camStatus'));
+    await page.click('#camAverage'); await until(/4 кадр орташаланды/);
+    check(await page.textContent('#camFreeze') === 'Жалғастыру', name + ': орташаланған кадр қатырылмады');
+    await page.click('#camFreeze');
+    // жалған камера жабылмайды: «қараңғы» кадр жарық болып шығады, ол ескертуі керек
+    await page.click('#camDark'); await until(/Жарық көзін жабыңыз/); await until(/сигнал дерлік қалмады/);
     await page.click('#camLive'); await page.waitForTimeout(200);
     await page.click('[data-view=lab]'); await page.waitForTimeout(300);
     if (name === 'desktop') {

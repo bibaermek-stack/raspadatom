@@ -260,6 +260,8 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .sec > .lbl { font-size: 11.5px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; display: block; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.field.cam-count { display: flex; align-items: center; gap: 6px; margin: 0; }
+.field.cam-count select { width: auto; }
 details > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
 
 /* ---------- спектр ---------- */
@@ -406,6 +408,6 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
+  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile, #camAverage, #camDark, #camDarkClear { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }

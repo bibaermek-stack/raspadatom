@@ -55,6 +55,7 @@
   }
 
   // o: {W,H,fwhm, ...}; әр параметр кездейсоқ таңдалады, өзгертуге болады. -> {img, truth, geo, params}
+  // o.off — жарық көзі өшірулі (қараңғы кадр); o.noiseSeed — тек шуы басқа кадр (орташалауды көрсету үшін)
   function render(source, species, o, rng) {
     o = o || {};
     var W = o.W || 640, H = o.H || 480, by = byName(species), U = function (a, b) { return a + (b - a) * rng(); };
@@ -93,20 +94,25 @@
     var gain = peakLevel / peak;
     // нөлінші ретті жарқыл (шам өзі), ауа жарығы, виньетка, шу
     var bx = cx - Lb / 2 * ct - blobOff * ct, by2 = cy - Lb / 2 * st - blobOff * st, amb = U(0.004, 0.03), gradA = U(-0.4, 0.4), gradDir = U(0, 6.28);
+    // ауа жарығы бөлменікі: берілсе, барлық кадрда бірдей (кездейсоқ тізбек өзгермейді)
+    if (o.amb !== undefined) { amb = o.amb; gradA = o.gradA; gradDir = o.gradDir; }
     var read = o.read !== undefined ? o.read : U(0.002, 0.01), out = new Uint8ClampedArray(W * H * 4);
+    var gn = o.noiseSeed !== undefined ? P.gaussSource(P.mulberry32(o.noiseSeed)) : g;
+    var on = o.off ? 0 : 1;
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       var o3b = (y * W + x) * 3, d2 = ((x - bx) * (x - bx) + (y - by2) * (y - by2)), br = Math.exp(-d2 / (2 * blobR * blobR)) * 4 + 0.35 * Math.exp(-Math.sqrt(d2) / (blobR * 5));
       var rx = (x - W / 2) / (W / 2), ry = (y - H / 2) / (H / 2), vig = 1 - 0.28 * (rx * rx + ry * ry);
       var grad = 1 + gradA * 0.5 * (Math.cos(gradDir) * rx + Math.sin(gradDir) * ry);
       var base = amb * grad;
       for (var ch = 0; ch < 3; ch++) {
-        var v = (img[o3b + ch] * gain + br * (ch === 2 ? 0.9 : 1) * 0.5) * vig + base;
-        v += Math.sqrt(Math.max(v, 0)) * 0.012 * g() + read * g();
+        var v = (img[o3b + ch] * gain + br * (ch === 2 ? 0.9 : 1) * 0.5) * on * vig + base;
+        v += Math.sqrt(Math.max(v, 0)) * 0.012 * gn() + read * gn();
         out[(y * W + x) * 4 + ch] = Math.round(srgb(v) * 255);
       }
       out[(y * W + x) * 4 + 3] = 255;
     }
-    var geo = { cx: cx, cy: cy, theta: theta, Lb: Lb, lamLo: lamLo, lamHi: lamHi, flip: flip, sigv: sigv, curv: curv, fwhm: fwhm, cutR: cutR, blobR: blobR, blobOff: blobOff };
+    var geo = { cx: cx, cy: cy, theta: theta, Lb: Lb, lamLo: lamLo, lamHi: lamHi, flip: flip, sigv: sigv, curv: curv, fwhm: fwhm, cutR: cutR, blobR: blobR, blobOff: blobOff,
+                amb: amb, gradA: gradA, gradDir: gradDir };
     // (x,y) нүктесіне сәйкес шынайы толқын ұзындығы
     geo.lambdaAt = function (px, py) {
       var ddx = px - cx, ddy = py - cy, t = ddx * ct + ddy * st;

@@ -209,7 +209,7 @@
           </div>
           <div class="scene-tools">
             <button class="btn small" id="camPickFile" type="button">Сурет таңдау</button>
-            <input id="camFile" type="file" accept="image/*" hidden>
+            <input id="camFile" type="file" accept="image/*" multiple hidden>
             <button class="btn small" id="camPickShot" type="button">Фото түсіру</button>
             <input id="camShot" type="file" accept="image/*" capture="environment" hidden>
             <button class="btn small" id="camLive" type="button">Камераны қосу</button>
@@ -221,6 +221,18 @@
             <div class="row" style="margin-top:10px">
               <button class="btn small" id="camReshoot" type="button">Қайта түсіру</button>
               <span class="hint" id="camTruth"></span>
+            </div>
+            <div class="sec">
+              <span class="lbl">Өлшеу дәлдігі</span>
+              <div class="row">
+                <button class="btn small" id="camAverage" type="button">Кадрларды орташалау</button>
+                <label class="field cam-count">Кадр саны <select id="camAverageN"><option value="4">4</option><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option></select></label>
+              </div>
+              <div class="row" style="margin-top:8px">
+                <button class="btn small" id="camDark" type="button">Қараңғы кадрды алу</button>
+                <button class="btn small ghost" id="camDarkClear" type="button" hidden>Алып тастау</button>
+              </div>
+              <p class="hint" id="camPrecisionStatus" role="status" style="margin:8px 0 0">Орташалау кездейсоқ шуды азайтады. Қараңғы кадр (жарық көзі жабық) фон мен шағылыстарды алып тастайды: файлмен жұмыс істегенде алдымен жабық күйде түсірілген суретті жүктеп, «Қараңғы кадрды алу» басыңыз.</p>
             </div>
             <div class="sec">
               <span class="lbl">Жолақ (ROI)</span>
