@@ -20,7 +20,7 @@ from torch.utils.data import DataLoader
 
 from .model import SpectralAttentionNet
 from .nist import CSV_PATH, load_database
-from .synth import N_POINTS, T_MAX, T_MIN, SyntheticSpectra
+from .synth import N_POINTS, T_MAX, T_MIN, SyntheticSpectra, lab_species
 from .synth_cam import CAM_N, CameraSpectra
 
 
@@ -51,7 +51,9 @@ def save(path, model, species, m, a, n_points, epoch):
     torch.save({"state_dict": model.state_dict(), "species": species, "metrics": m, "domain": a.domain,
                 "n_points": n_points, "num_layers": a.layers, "epoch": epoch,
                 "max_species": 3 if a.domain == "camera" else a.max_species,
-                "intensity": a.intensity, "self_abs": a.self_abs}, path)
+                "intensity": a.intensity, "self_abs": a.self_abs,
+                "gap_prob": a.gap_prob, "pair_prob": a.pair_prob,
+                "decades": a.decades, "noise_floor": a.noise_floor, "response": a.response}, path)
 
 
 def unpack(batch):
@@ -115,6 +117,18 @@ def main():
                     help="сызық интенсивтілігі: lab-та әдепкі lte, камерада тек rel")
     ap.add_argument("--self-abs", type=float, default=0.0,
                     help="өзіндік жұтылудың ең үлкен оптикалық тереңдігі (0 — өшірулі; lte ғана)")
+    ap.add_argument("--gap-prob", type=float, default=0.0,
+                    help="спектрге спектрометр саңылаулары мен диапазон шегін қою ықтималдығы (лаб. домені)")
+    ap.add_argument("--ions", action="store_true",
+                    help="v5 тәжірибелерінің 8 ион түрін де класс ретінде қосу (лаб. домені; әдепкіде 29 түр)")
+    ap.add_argument("--pair-prob", type=float, default=0.0,
+                    help="элементтің бейтарап/ион серігін қоспаға қосу ықтималдығы (лаб. домені)")
+    ap.add_argument("--decades", type=float, default=1.0,
+                    help="түрлер қарқындылығының динамикалық диапазоны, дәреже (лаб. домені)")
+    ap.add_argument("--noise-floor", type=float, default=0.002,
+                    help="оқу шуының төменгі шегі; 0.002-ден төмен болса шу лог-біркелкі (лаб. домені)")
+    ap.add_argument("--response", type=float, default=0.0,
+                    help="кездейсоқ аспап сезімталдығы қисығының ln-σ-сы (0 — өшірулі; лаб. домені)")
     ap.add_argument("--seed", type=int, default=1,
                     help="оқыту деректерінің тұқымы (fine-tune кезінде басқасын беріңіз, валидация әрқашан 999)")
     a = ap.parse_args()
@@ -124,6 +138,14 @@ def main():
     a.intensity = a.intensity or ("rel" if cam else "lte")
     if cam and (a.intensity != "rel" or a.self_abs):
         ap.error("камера генераторы әзірге тек --intensity rel, --self-abs 0")
+    if not (0 <= a.gap_prob <= 1 and 0 <= a.pair_prob <= 1):
+        ap.error("--gap-prob, --pair-prob [0, 1] ауқымында болуы керек")
+    if not (1 <= a.decades <= 4 and 0 < a.noise_floor <= 0.03):
+        ap.error("--decades [1, 4], --noise-floor (0, 0.03] ауқымында болуы керек")
+    if not 0 <= a.response <= 2:
+        ap.error("--response [0, 2] ауқымында болуы керек")
+    if cam and (a.gap_prob or a.pair_prob or a.decades != 1 or a.noise_floor != 0.002 or a.response or a.ions):
+        ap.error("--ions, --gap-prob, --pair-prob, --decades, --noise-floor, --response тек лаб. доменінде")
     if a.intensity == "rel" and a.self_abs:
         ap.error("--self-abs тек --intensity lte-мен жұмыс істейді")
 
@@ -131,12 +153,16 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     db = load_database(a.data)
     ds_cls, n_points, t_weight = (CameraSpectra, CAM_N, 2.0) if cam else (SyntheticSpectra, N_POINTS, 5.0)
-    kw = {} if cam else {"max_species": a.max_species, "intensity": a.intensity, "self_abs": a.self_abs}
-    train_ds = ds_cls(db, a.train_size, seed=a.seed, **kw)
-    val_ds = ds_cls(db, a.val_size, seed=999, **kw)  # тұрақты валидация
+    kw = {} if cam else {"max_species": a.max_species, "intensity": a.intensity, "self_abs": a.self_abs,
+                         "species": lab_species(db, a.ions)}
+    aug = {} if cam else {"gap_prob": a.gap_prob, "pair_prob": a.pair_prob,
+                          "decades": a.decades, "noise_floor": a.noise_floor, "response": a.response}
+    train_ds = ds_cls(db, a.train_size, seed=a.seed, **kw, **aug)
+    val_ds = ds_cls(db, a.val_size, seed=999, **kw)  # тұрақты валидация (аугментациясыз)
     species = train_ds.species
     print(f"Домен: {a.domain}, түрлер: {len(species)}, нүкте: {n_points}, құрылғы: {device}, "
-          f"интенсивтілік: {a.intensity}, self_abs: {a.self_abs:g}")
+          f"интенсивтілік: {a.intensity}, self_abs: {a.self_abs:g}, саңылау: {a.gap_prob:g}, серік: {a.pair_prob:g}, "
+          f"диапазон: {a.decades:g}, шу: {a.noise_floor:g}, сезімталдық: {a.response:g}")
 
     tl = train_loader(train_ds, a.batch, a.workers)
     vl = DataLoader(val_ds, 256, num_workers=a.workers)

@@ -62,6 +62,16 @@ def test_rebin_to_grid_gaps_range_and_normalisation():
     assert out[1].max() == 0.0                                                  # теріс мәндер кесіледі, бөлгіш нөл болмайды
 
 
+def test_rebin_interpolates_coarse_sampling_without_a_comb():
+    wl = np.arange(250.0, 800.0, 1.0)                                            # 1 нм қадам: тордан (0.34 нм) сирек
+    out = rebin_to_grid(wl, np.ones((1, len(wl))), smooth_fwhm_nm=None)[0]
+    inner = (GRID > 251) & (GRID < 798)
+    assert np.allclose(out[inner], 1.0) and (out[(GRID < 249) | (GRID > 801)] == 0).all()
+    holes = wl[(wl < 400) | (wl > 405)]                                          # 5 нм саңылау интерполяцияланбайды
+    out = rebin_to_grid(holes, np.ones((1, len(holes))), smooth_fwhm_nm=None)[0]
+    assert (out[(GRID > 400.5) & (GRID < 404.5)] == 0).all()
+
+
 def test_rebin_smoothing_widens_lines_and_handles_unsorted_input():
     wl = np.arange(240.0, 860.0, 0.05)
     line = np.exp(-0.5 * ((wl - 450.0) / (0.15 / 2.3548)) ** 2)[None]

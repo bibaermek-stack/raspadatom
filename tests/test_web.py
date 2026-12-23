@@ -37,7 +37,8 @@ def clean_reference(db, names, conc, T, fwhm_nm, eta, shift):
 
 def test_js_matches_python(tmp_path):
     db = load_database()
-    species = sorted(db)
+    ck = torch.load(CKPT, map_location="cpu", weights_only=False)
+    species = ck["species"]                       # веб тек модель түрлерінің сызықтарын экспорттайды
     rng = np.random.default_rng(7)
     physics = []
     for _ in range(8):
@@ -50,7 +51,6 @@ def test_js_matches_python(tmp_path):
                                         case["eta"], case["shift"]).tolist()
         physics.append(case)
 
-    ck = torch.load(CKPT, map_location="cpu", weights_only=False)
     model = SpectralAttentionNet(len(ck["species"]))
     model.load_state_dict(ck["state_dict"])
     model.eval()

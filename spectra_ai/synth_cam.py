@@ -16,13 +16,16 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
+from .elements import EXPERIMENTAL_IONS
 from .synth import T_MAX, T_MIN, boltzmann_strengths, pseudo_voigt_kernel
 
 CAM_LO, CAM_HI, CAM_N = 380.0, 780.0, 1024
 CAM_GRID = np.linspace(CAM_LO, CAM_HI, CAM_N)
 CAM_DX = CAM_GRID[1] - CAM_GRID[0]
 PIVOT = 580.0
-CAM_EXCLUDE = ("Ca II",)  # көрінетін аймақта (>380 нм) танитындай сызықтары жоқ
+# Ca II: көрінетін аймақта (>380 нм) танитындай сызықтары жоқ. Қалған иондар кейін лаборатория доменінің
+# тәжірибелері үшін ғана қосылды (LIBS плазмасы), камера моделі оларсыз оқытылған.
+CAM_EXCLUDE = ("Ca II",) + EXPERIMENTAL_IONS
 CAM_SOURCES = ("CFL",)    # атомдық емес көз кластары: люминофорлы флуоресцентті шам (Hg + Eu/Tb)
 
 # Фосфор (флуоресцентті шам) сызықтары: Tb³⁺, Eu³⁺ — бөгде сызық ретінде ғана (класс емес), шамамен

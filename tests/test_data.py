@@ -14,7 +14,10 @@ def db():
 
 def test_all_default_species_present(db):
     assert set(db.species) == set(SPECIES_INFO)
-    assert db.groupby("species").size().min() >= 20
+    sizes = db.groupby("species").size()
+    ionic = sizes.index.str.endswith(" II")
+    assert sizes[~ionic].min() >= 20
+    assert sizes[ionic].min() >= 10  # Sr II-де 200–900 нм-де сызық аз (резонанс дублеті 407.8/421.6)
 
 
 def test_bound_bound_levels(db):

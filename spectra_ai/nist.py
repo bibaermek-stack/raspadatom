@@ -20,6 +20,7 @@ DEFAULT_SPECIES = [
     "Sr I", "Ba I", "Ne I", "Ar I", "Kr I", "Xe I", "Hg I", "Zn I", "Cd I",
     "Al I", "Si I", "Fe I", "Cu I", "Ti I", "Cr I", "Mn I", "Ni I",
     "C I", "N I", "O I",
+    "Al II", "Si II", "Ti II", "Cr II", "Mn II", "Fe II", "Sr II", "Ba II",  # иондық сызықтар (LIBS)
 ]
 CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "nist_lines.csv"
 _FLOAT = re.compile(r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
@@ -113,12 +114,16 @@ def effective_ga(lines: pd.DataFrame) -> np.ndarray:
     g·A ≈ c · Rel · λ · exp(E_k / kT_ref), мұнда c — сол түрдің A_ki белгілі сызықтарындағы (g·A) / (Rel·λ·e^{E_k/kT_ref})
     медианасы. T = T_ref кезінде мұндай сызықтың жарықтығы бұрынғы Rel-ге пропорционал болып қалады, тек түрдің
     LTE шкаласына келтірілген. Бағалау дәл емес: медианалық қате түрге қарай 0.04–1.2 дәреже.
+
+    Жоғары E_k мен үлкен Rel-де exp көбейткіші мүмкін емес мәндер береді (Sr II 850.6 нм: 2.9·10¹¹ с⁻¹,
+    резонанс сызығы 5.6·10⁸), сондықтан бағалау сол түрдің өлшенген ең үлкен g·A мәнінен аспайды.
     """
     ga = (lines.gk * lines.aki).to_numpy(dtype=float)
     known = np.isfinite(ga) & (ga > 0)
     est = (lines.rel * lines.wl_nm * np.exp(lines.ek_ev / (KB_EV * T_REF))).to_numpy(dtype=float)
     scale = float(np.median(ga[known] / est[known])) if known.any() else 1.0
-    return np.where(known, ga, scale * est)
+    cap = float(ga[known].max()) if known.any() else np.inf
+    return np.where(known, ga, np.minimum(scale * est, cap))
 
 
 def load_database(path=CSV_PATH) -> dict[str, pd.DataFrame]:

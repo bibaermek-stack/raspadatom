@@ -33,18 +33,21 @@ from .synth import GRID
 from .train_libs import read_spectra
 
 # train_libs.OXIDES тәртібімен: SiO2, TiO2, Al2O3, Fe2O3, MgO, CaO, Na2O, K2O
-ELEMENTS = {"Si": ("Si I",), "Ti": ("Ti I",), "Al": ("Al I",), "Fe": ("Fe I",),
+# Элемент бейтарап не ион түрі анықталса «табылды» (модельде жоқ түрлер ескерілмейді)
+ELEMENTS = {"Si": ("Si I", "Si II"), "Ti": ("Ti I", "Ti II"), "Al": ("Al I", "Al II"), "Fe": ("Fe I", "Fe II"),
             "Mg": ("Mg I", "Mg II"), "Ca": ("Ca I", "Ca II"), "Na": ("Na I",), "K": ("K I",)}
 # Ar (ауада ~1 %), N, O, H, C — ауа мен ылғалдан көрінуі мүмкін, сондықтан «жоқ» тізімінде емес
 ABSENT = ("He I", "Ne I", "Kr I", "Xe I", "Hg I", "Cd I")
 DEFAULT_FWHM_NM = 1.3
+MAX_INTERP_NM = 2.0  # көршілес нүктелер бұдан алшақ болса — өлшенбеген аймақ
 
 
 def rebin_to_grid(wl, spectra, grid=GRID, smooth_fwhm_nm: float | None = DEFAULT_FWHM_NM) -> np.ndarray:
     """(N, C) спектрді өсу ретіндегі `wl` бойынша `grid` нүктелеріне орташалап қайта бөледі.
 
-    Деректері жоқ (спектрометр саңылауы, диапазоннан тыс) нүктелер 0 болады; теріс мәндер кесіледі;
-    `smooth_fwhm_nm` берілсе Гаусспен тегістеледі; әр спектр max = 1-ге нормаланады.
+    Нүктесі жоқ ұяшық екі жағынан MAX_INTERP_NM-нен жақын өлшемдермен қоршалса — сызықтық интерполяция (сирек
+    қадамды спектрометр), әйтпесе 0 (саңылау, диапазоннан тыс); теріс мәндер кесіледі; `smooth_fwhm_nm` берілсе
+    Гаусспен тегістеледі; әр спектр max = 1-ге нормаланады. Веб нұсқасы: web/js/lab-analysis.js (toLabGrid).
     """
     wl, spectra = np.asarray(wl, float), np.asarray(spectra)
     if not np.all(np.diff(wl) > 0):
@@ -53,12 +56,22 @@ def rebin_to_grid(wl, spectra, grid=GRID, smooth_fwhm_nm: float | None = DEFAULT
     dx = grid[1] - grid[0]
     bin_of = np.floor((wl - (grid[0] - dx / 2)) / dx).astype(int)
     ok = (bin_of >= 0) & (bin_of < len(grid))
-    bin_of, spectra = bin_of[ok], spectra[:, ok]
     out = np.zeros((spectra.shape[0], len(grid)))
+    filled = np.zeros(len(grid), bool)
     if ok.any():
-        starts = np.r_[0, np.flatnonzero(np.diff(bin_of)) + 1]
-        sums = np.add.reduceat(spectra.astype(np.float64), starts, axis=1)
-        out[:, bin_of[starts]] = sums / np.diff(np.r_[starts, len(bin_of)])
+        binned = bin_of[ok]
+        starts = np.r_[0, np.flatnonzero(np.diff(binned)) + 1]
+        sums = np.add.reduceat(spectra[:, ok].astype(np.float64), starts, axis=1)
+        out[:, binned[starts]] = sums / np.diff(np.r_[starts, len(binned)])
+        filled[binned[starts]] = True
+    empty = np.flatnonzero(~filled)
+    right = np.searchsorted(wl, grid[empty])
+    inside = (right > 0) & (right < len(wl))
+    empty, right = empty[inside], right[inside]
+    near = wl[right] - wl[right - 1] <= MAX_INTERP_NM
+    empty, right = empty[near], right[near]
+    frac = (grid[empty] - wl[right - 1]) / (wl[right] - wl[right - 1])
+    out[:, empty] = spectra[:, right - 1] * (1 - frac) + spectra[:, right] * frac
     out = np.clip(out, 0.0, None)
     if smooth_fwhm_nm:
         sigma = smooth_fwhm_nm / 2.3548 / dx
@@ -81,6 +94,7 @@ def detection_report(prob, species, oxide_wt, threshold: float = 0.5) -> dict:
     detected = prob > threshold
     elements = {}
     for j, (el, names) in enumerate(ELEMENTS.items()):
+        names = [s for s in names if s in index]
         element_prob = prob[:, [index[s] for s in names]].max(axis=1)
         found = element_prob > threshold
         conc = oxide_wt[:, j]
@@ -164,7 +178,7 @@ def main():
         model, ck = load(path, species)
         logits, _ = predict(model, X)
         out["models"][path] = {"epoch": ck.get("epoch"), "max_species_trained": ck.get("max_species", 3),
-                               **detection_report(expit(logits), species, oxides, a.threshold)}
+                               **detection_report(expit(logits), ck["species"], oxides, a.threshold)}
     if a.errors_csv is not None:
         write_error_csv(a.errors_csv, out)
     print(json.dumps(out, ensure_ascii=False, indent=1))

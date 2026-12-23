@@ -26,10 +26,14 @@ from .synth import INTENSITY_MODES, N_POINTS, T_MAX, T_MIN, SyntheticSpectra, ma
 
 
 def load(path, species):
+    """Чекпойнт пен модель. Модель түрлері (ck["species"]) базадағы `species` ішінде болуы керек:
+    иондық түрлер қосылғанға дейін оқытылған модельдер өз тізімімен бағаланады."""
     ck = torch.load(path, map_location="cpu", weights_only=False)
-    if ck["species"] != species:
-        raise ValueError(f"{path}: түрлер тізімі базадағыдан өзгеше")
-    model = SpectralAttentionNet(len(species), n_points=ck.get("n_points", N_POINTS), num_layers=ck.get("num_layers", 2))
+    unknown = sorted(set(ck["species"]) - set(species))
+    if unknown:
+        raise ValueError(f"{path}: базада жоқ түрлер: {unknown}")
+    model = SpectralAttentionNet(len(ck["species"]), n_points=ck.get("n_points", N_POINTS),
+                                 num_layers=ck.get("num_layers", 2))
     model.load_state_dict(ck["state_dict"])
     return model.eval(), ck
 
@@ -40,9 +44,9 @@ def predict(model, X, batch=256):
     return torch.cat([o[0] for o in out]).numpy(), torch.cat([o[1] for o in out]).numpy()
 
 
-def protocol_set(db, n, seed, intensity="rel"):
+def protocol_set(db, n, seed, intensity="rel", species=None):
     """README хаттамасы: SyntheticSpectra, 0-эпоха (оқытуда seed 1/2 және эпоха нөмірімен тәуелсіз ағын)."""
-    ds = SyntheticSpectra(db, n, seed=seed, intensity=intensity)
+    ds = SyntheticSpectra(db, n, seed=seed, intensity=intensity, species=species)
     ds.set_epoch(0)
     items = [ds[i] for i in range(n)]
     return (torch.stack([it[0] for it in items]), np.stack([it[1].numpy() for it in items]) > 0,
@@ -62,6 +66,28 @@ def run(model, X, Y, T):
     logits, t_pred = predict(model, X)
     c = counts(logits > 0, Y)
     return logits, c, np.abs(t_pred - T) * (T_MAX - T_MIN)
+
+
+def align(values, species, names, fill=False):
+    """Бағандарды `species` тәртібінен `names` тәртібіне көшіру; жоқ түрлер `fill` мәнімен."""
+    values = np.asarray(values)
+    out = np.full((len(values), len(names)), fill, dtype=values.dtype)
+    out[:, [names.index(s) for s in species]] = values
+    return out
+
+
+class Aligned(torch.nn.Module):
+    """Модель логиттерін ортақ түрлер тізіміне келтіреді; модельде жоқ түр «жоқ» деп есептеледі."""
+
+    def __init__(self, model, species, names):
+        super().__init__()
+        self.model, self.columns, self.width = model, [names.index(s) for s in species], len(names)
+
+    def forward(self, x):
+        logits, t = self.model(x)
+        full = logits.new_full((len(x), self.width), -20.0)
+        full[:, self.columns] = logits
+        return full, t
 
 
 def by_k(c, terr, k_true, ks):
@@ -87,10 +113,10 @@ def main():
     a = ap.parse_args()
 
     db = load_database()
-    species = sorted(db)
-    model, ck = load(a.checkpoint, species)
+    model, ck = load(a.checkpoint, sorted(db))
+    species = ck["species"]  # модель өз түрлерінің қоспаларында бағаланады
     intensity = a.intensity or ck.get("intensity", "rel")
-    X, Y, T = protocol_set(db, a.n, a.seed, intensity)
+    X, Y, T = protocol_set(db, a.n, a.seed, intensity, species)
     logits, c, terr = run(model, X, Y, T)
     models = {"current": c}
     extras = {"current": {"T_MAE_K": terr}}
@@ -104,10 +130,19 @@ def main():
     prob = 1.0 / (1.0 + np.exp(-logits))
     out["calibration"] = {"ece_15_bins": ece(prob, Y), "brier": float(((prob - Y) ** 2).mean())}
     if a.previous:
-        prev, _ = load(a.previous, species)
-        _, c_prev, terr_prev = run(prev, X, Y, T)
-        models = {"previous": c_prev, "current": c}
-        extras = {"previous": {"T_MAE_K": terr_prev}, "current": {"T_MAE_K": terr}}
+        prev, prev_ck = load(a.previous, sorted(db))
+        prev_species = prev_ck["species"]
+        if prev_species == species:
+            _, c_prev, terr_prev = run(prev, X, Y, T)
+            c_both, terr_both = c, terr
+        else:  # екеуі бірдей деректерде: бұрынғы модель білетін түрлердің қоспаларында
+            Xp, Yp, Tp = protocol_set(db, a.n, a.seed, intensity, prev_species)
+            names = sorted(set(species) | set(prev_species))
+            _, c_prev, terr_prev = run(Aligned(prev, prev_species, names), Xp, align(Yp, prev_species, names), Tp)
+            _, c_both, terr_both = run(Aligned(model, species, names), Xp, align(Yp, prev_species, names), Tp)
+            out["current_on_previous_species"] = {**summarize(c_both), "T_MAE_K": float(terr_both.mean())}
+        models = {"previous": c_prev, "current": c_both}
+        extras = {"previous": {"T_MAE_K": terr_prev}, "current": {"T_MAE_K": terr_both}}
         out["previous"] = {**summarize(c_prev), "T_MAE_K": float(terr_prev.mean())}
     out["ci95"] = bootstrap(models, extras, n_boot=a.n_boot)
     k_true = Y.sum(1).astype(int)
@@ -128,8 +163,17 @@ def main():
         out["stress"] = {"max_species": a.stress_max_species, "n": a.stress_n,
                          "by_k": by_k(cs, terr_s, Ys.sum(1).astype(int), range(1, a.stress_max_species + 1))}
         if a.previous:
-            _, cs_prev, terr_prev_s = run(prev, Xs, Ys, Ts)
-            out["stress"]["previous_by_k"] = by_k(cs_prev, terr_prev_s, Ys.sum(1).astype(int), range(1, a.stress_max_species + 1))
+            ks = range(1, a.stress_max_species + 1)
+            if prev_species == species:
+                Yq = Ys
+                _, cs_prev, terr_prev_s = run(prev, Xs, Ys, Ts)
+            else:
+                Xq, Yp, Tq = stress_set(db, prev_species, a.stress_n, a.seed, a.stress_max_species, intensity)
+                Yq = align(Yp, prev_species, names)
+                _, cs_prev, terr_prev_s = run(Aligned(prev, prev_species, names), Xq, Yq, Tq)
+                _, cs_both, terr_both_s = run(Aligned(model, species, names), Xq, Yq, Tq)
+                out["stress"]["current_on_previous_species_by_k"] = by_k(cs_both, terr_both_s, Yq.sum(1).astype(int), ks)
+            out["stress"]["previous_by_k"] = by_k(cs_prev, terr_prev_s, Yq.sum(1).astype(int), ks)
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 

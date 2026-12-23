@@ -5,7 +5,8 @@ import pytest
 
 from spectra_ai.elements import KB_EV, T_REF
 from spectra_ai.nist import effective_ga, load_database
-from spectra_ai.synth import boltzmann_strengths, line_strengths, make_spectrum, self_absorb
+from spectra_ai.synth import (N_POINTS, add_partners, boltzmann_strengths, line_strengths, make_spectrum, partner,
+                              random_gaps, self_absorb)
 
 
 @pytest.fixture(scope="module")
@@ -84,3 +85,54 @@ def test_make_spectrum_modes(db):
     b = make_spectrum(db, species, np.random.default_rng(5), max_species=3, intensity="lte")
     assert np.array_equal(a[1], b[1]) and a[2] == b[2]        # таңдау мен T бірдей, тек сызық күштері өзгереді
     assert not np.allclose(a[0], b[0])
+
+
+def test_estimated_ga_never_exceeds_the_largest_measured_value(db):
+    """Sr II 850.6 нм: Rel-ден бағалау g·A = 2.9·10¹¹ берер еді (резонанс сызығы 5.6·10⁸)."""
+    for name, lines in db.items():
+        known = lines.aki.to_numpy() > 0
+        if known.any():
+            assert lines.ga.to_numpy()[~known].max(initial=0) <= lines.ga[known].max() * (1 + 1e-9), name
+    sr = db["Sr II"]
+    top = np.argsort(-line_strengths(sr, 9000.0, "lte"))[:2]
+    assert set(top) == {near(sr, 407.77), near(sr, 421.55)}
+
+
+def test_ion_species_are_neutral_partners(db):
+    species = sorted(db)
+    assert partner("Ti I") == "Ti II" and partner("Ti II") == "Ti I"
+    chosen = add_partners(species, [species.index("Ti II"), species.index("Na I")], np.random.default_rng(0), 1.0)
+    assert [species[i] for i in chosen] == ["Ti II", "Na I", "Ti I"]  # Na II базада жоқ
+    s, y, _ = make_spectrum(db, species, np.random.default_rng(3), max_species=1, intensity="lte", pair_prob=1.0)
+    names = {species[i] for i in np.flatnonzero(y)}
+    assert len(names) == (2 if any(partner(n) in db for n in names) else 1)
+
+
+def test_gaps_zero_the_spectrum_and_hide_unseen_species(db):
+    species = sorted(db)
+    mask = random_gaps(np.random.default_rng(1))
+    assert mask.shape == (N_POINTS,) and 0 < mask.sum() < N_POINTS
+    for seed in range(20):
+        s, y, _ = make_spectrum(db, species, np.random.default_rng(seed), max_species=3, intensity="lte", gap_prob=1.0)
+        assert s.max() == pytest.approx(1.0, abs=1e-5) and (s == 0).any()
+    # саңылаусыз режим кездейсоқ сандар тізбегін өзгертпейді: бұрынғы тест жиындары қайталанады
+    a = make_spectrum(db, species, np.random.default_rng(7), intensity="lte")
+    b = make_spectrum(db, species, np.random.default_rng(7), intensity="lte", gap_prob=0.0, pair_prob=0.0)
+    assert np.array_equal(a[0], b[0]) and np.array_equal(a[1], b[1])
+
+
+def test_wide_dynamic_range_labels_only_species_above_the_noise(db):
+    species = sorted(db)
+    hidden = 0
+    for seed in range(40):
+        _, y_wide, _ = make_spectrum(db, species, np.random.default_rng(seed), max_species=8, intensity="lte",
+                                     decades=3.0, noise_floor=0.01)
+        k = int(np.random.default_rng(seed).integers(1, 9))
+        assert 1 <= y_wide.sum() <= k
+        hidden += k - int(y_wide.sum())
+    assert hidden > 0                                         # 10^-3 қатынаста кей түр шудан төмен қалады
+    # әдепкі параметрлер бұрынғы генераторды дәл қайталайды
+    a = make_spectrum(db, species, np.random.default_rng(7), max_species=8, intensity="lte")
+    b = make_spectrum(db, species, np.random.default_rng(7), max_species=8, intensity="lte", decades=1.0,
+                      noise_floor=0.002)
+    assert np.array_equal(a[0], b[0]) and np.array_equal(a[1], b[1])
