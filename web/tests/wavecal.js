@@ -39,3 +39,28 @@ test('Inconsistent or oversized corrections are rejected', () => {
   assert.throws(() => W.fit([{ measured: 500, reference: 550 }]), /тым үлкен/);
   assert.throws(() => W.fit([{ measured: NaN, reference: 500 }]), /жарамсыз/);
 });
+
+const memory = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+
+test('Saved corrections round-trip and refit on apply', () => {
+  const st = memory(), a = -1.8, b = 1.004;
+  const pairs = [404.66, 589.0].map(ref => ({ reference: ref, measured: (ref - a) / b }));
+  W.save(st, '  CD спектрометрі ', pairs);
+  const [p] = W.list(st);
+  assert.strictEqual(p.name, 'CD спектрометрі');
+  const cal = W.fit(p.pairs, [300, 800]);
+  assert.ok(Math.abs(W.apply([(656.28 - a) / b], cal)[0] - 656.28) < 1e-8);
+  assert.throws(() => W.save(st, 'CD спектрометрі', pairs), /бар/);
+  W.save(st, 'Екінші', [pairs[0]]);
+  assert.deepStrictEqual(W.remove(st, 'CD спектрометрі').map(x => x.name), ['Екінші']);
+});
+
+test('Saved corrections are validated on write and on read', () => {
+  const st = memory();
+  assert.throws(() => W.save(st, '', [{ measured: 500, reference: 500.2 }]), /атау/);
+  assert.throws(() => W.save(st, 'x'.repeat(61), [{ measured: 500, reference: 500.2 }]), /атау/);
+  assert.throws(() => W.save(st, 'бос', []), /жұп/);
+  assert.throws(() => W.save(st, 'тым үлкен', [{ measured: 500, reference: 560 }]), /тым үлкен/);
+  st.setItem('raspadatom.wavecal-profiles.v1', '[{"name":"бұзылған","pairs":[{"measured":"x","reference":1}]}]');
+  assert.throws(() => W.list(st), /оқу мүмкін болмады/);
+});

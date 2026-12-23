@@ -241,6 +241,23 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       assert.match(await page.textContent('.wavecal-summary'), /тек ығысу/);
       await page.click('.wavecal button:has-text("Түзетуді қолдану")');
       assert.match(await page.inputValue('#measurementName'), /\(калибрленген\)$/);
+      // түзетуді атаумен сақтап, бастапқы өлшемге бір басумен қайта қолдану
+      await page.click('#measurementOpen');
+      if (!await page.isVisible('.wavecal-form')) await page.click('#measurementPeaks .wavecal summary');
+      await page.selectOption('.wavecal .field:nth-child(2) select', { index: 1 });
+      await page.click('.wavecal button:has-text("Жұпты қосу")');
+      await page.fill('.wavecal-save input', 'Сынақ спектрометрі');
+      await page.click('.wavecal button:has-text("Түзетуді сақтау")');
+      assert.equal(await page.inputValue('.wavecal-saved select'), 'Сынақ спектрометрі');
+      await page.click('#measurementOpen');
+      await page.click('.wavecal-saved button:has-text("Қолдану")');
+      assert.match(await page.inputValue('#measurementName'), /\(калибрленген\)$/);
+      assert.match(await page.textContent('#measurementStatus'), /«Сынақ спектрометрі» түзетуі қолданылды/);
+      await page.click('.wavecal-saved button:has-text("Қолдану")');
+      assert.match(await page.textContent('#measurementStatus'), /бұрын да түзетілген/);
+      assert.equal((await page.inputValue('#measurementName')).split('(калибрленген)').length, 2);
+      await page.click('.wavecal-saved button:has-text("Өшіру")');
+      assert.equal(await page.locator('.wavecal-saved').count(), 0);
     } else {
       await page.click('#labCapture');
       await page.check('#measurementBaseline');

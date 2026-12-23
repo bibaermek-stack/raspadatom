@@ -139,6 +139,10 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .wavecal select { max-width: 100%; }
 .wavecal .num-in { width: 110px; }
 .wavecal table.lines tr { cursor: default; }
+.wavecal-saved, .wavecal-save { align-items: flex-end; margin: 8px 0; }
+.wavecal-saved .field, .wavecal-save .field { margin: 0; flex: 0 1 260px; }
+.wavecal-message { flex-basis: 100%; margin: 0; }
+.wavecal-message:empty { display: none; }
 .peaks h3 { margin: 0; font-size: 13px; }
 .peaks-wrap { max-height: 360px; overflow: auto; margin-top: 6px; }
 .peaks-wrap thead th { position: sticky; top: 0; background: var(--panel); }
@@ -5432,6 +5436,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   var MIN_SPREAD = 100;   // нм: масштабты бағалау үшін ең аз алшақтық
   var MAX_SCALE = 0.05;   // |b − 1| шегі
   var MAX_SHIFT = 30;     // нм: деректің шетіндегі ең үлкен түзету
+  var STORAGE_KEY = 'raspadatom.wavecal-profiles.v1';
+  var MAX_PAIRS = 40, MAX_NAME = 60, MAX_PROFILES = 50;
 
   function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
 
@@ -5468,7 +5474,47 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     return Array.from(wavelengths, function (w) { return cal.a + cal.b * w; });
   }
 
-  return { fit: fit, apply: apply, MIN_SPREAD: MIN_SPREAD };
+  // ---------- сақталатын түзетулер (бір спектрометрдің келесі файлдарына) ----------
+  // Жұптар сақталады, түзету әр қолданыста қайта есептеледі: бұзылған мән fit() тексерулерінен өтпейді.
+  function makeProfile(name, pairs) {
+    name = typeof name === 'string' ? name.trim() : '';
+    if (!name || name.length > MAX_NAME) throw new Error('Түзетуге 1–' + MAX_NAME + ' таңбалы атау беріңіз.');
+    if (!Array.isArray(pairs) || pairs.length > MAX_PAIRS) throw new Error('Жұптар тізімі жарамсыз.');
+    fit(pairs);
+    return { name: name, pairs: pairs.map(function (p) { return { measured: p.measured, reference: p.reference }; }) };
+  }
+
+  function list(storage) {
+    var raw, entries;
+    try {
+      raw = storage.getItem(STORAGE_KEY);
+      entries = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(entries)) throw new Error('format');
+      return entries.map(function (e) { return makeProfile(e.name, e.pairs); });
+    } catch (error) {
+      throw new Error('Сақталған түзетулерді браузер қоймасынан оқу мүмкін болмады.');
+    }
+  }
+
+  function write(storage, profiles) {
+    try { storage.setItem(STORAGE_KEY, JSON.stringify(profiles)); }
+    catch (error) { throw new Error('Түзетуді браузер қоймасына жазу мүмкін болмады.'); }
+    return profiles;
+  }
+
+  function save(storage, name, pairs) {
+    var profile = makeProfile(name, pairs), profiles = list(storage);
+    if (profiles.some(function (p) { return p.name === profile.name; })) throw new Error('Бұл атаумен түзету бар.');
+    if (profiles.length >= MAX_PROFILES) throw new Error('Сақталған түзетулер тым көп: біреуін өшіріңіз.');
+    profiles.push(profile);
+    return write(storage, profiles);
+  }
+
+  function remove(storage, name) {
+    return write(storage, list(storage).filter(function (p) { return p.name !== name; }));
+  }
+
+  return { fit: fit, apply: apply, makeProfile: makeProfile, list: list, save: save, remove: remove, MIN_SPREAD: MIN_SPREAD };
 });
 
 </script>
@@ -5494,9 +5540,31 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     return box;
   }
 
-  // o: {rows: [{peak}], state: {pairs, open}, range: [λmin, λmax], candidates(λ), onApply(cal)}
+  // Сақталған түзетулер: бір басумен қолдану (спектрометр өзгермесе, келесі файлдарға жарайды)
+  function savedRow(o) {
+    var row = el('div', undefined, 'row wavecal-saved'), select = el('select'), message = el('p', '', 'hint bad wavecal-message');
+    message.setAttribute('role', 'status');
+    o.saved.forEach(function (p) { select.add(new Option(p.name, p.name)); });
+    if (o.state.profile) select.value = o.state.profile;
+    var apply = el('button', 'Қолдану', 'btn small primary'), remove = el('button', 'Өшіру', 'btn small ghost');
+    apply.type = remove.type = 'button';
+    apply.addEventListener('click', function () {
+      o.state.profile = select.value;
+      try { o.onApplySaved(select.value); } catch (e) { message.textContent = e.message; }
+    });
+    remove.addEventListener('click', function () {
+      try { o.onDelete(select.value); o.state.profile = null; } catch (e) { message.textContent = e.message; }
+    });
+    row.append(field('Сақталған түзету', select), apply, remove, message);
+    return row;
+  }
+
+  // o: {rows: [{peak}], state: {pairs, open, profile}, range: [λmin, λmax], candidates(λ), onApply(cal),
+  //     saved: [{name}], onSave(name, pairs), onApplySaved(name), onDelete(name)}
   function render(o) {
-    var state = o.state, box = el('details', undefined, 'wavecal');
+    var state = o.state, wrapper = el('div', undefined, 'wavecal'), box = el('details');
+    if (o.saved.length) wrapper.append(savedRow(o));
+    if (!o.rows.length) return wrapper;                 // шың жоқ: тек сақталған түзетуді қолдануға болады
     box.open = state.open;
     box.addEventListener('toggle', function () { state.open = box.open; });
     box.append(el('summary', 'Толқын ұзындығын калибрлеу'));
@@ -5555,7 +5623,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
         : 'λ′ = λ ' + (cal.a >= 0 ? '+ ' : '− ') + Math.abs(cal.a).toFixed(3) + ' нм (тек ығысу)') +
         (state.pairs.length > 1 ? ', қалдықтың RMS-і ' + cal.rms.toFixed(3) + ' нм.' : '.') +
         (cal.extrapolated ? ' Спектрдің бір шеті жұптардан алыс: ол жақта түзету дәлдігі төмен.' : '') : '');
-      apply.disabled = !cal;
+      apply.disabled = save.disabled = !cal;
     }
     add.addEventListener('click', function () {
       var measured = o.rows[Number(peakSel.value)].peak.wl, reference = Number(input.value);
@@ -5567,11 +5635,20 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     });
     apply.addEventListener('click', function () { if (cal) o.onApply(cal); });
 
+    var nameInput = el('input'), save = el('button', 'Түзетуді сақтау', 'btn small'), saveRow = el('div', undefined, 'row wavecal-save');
+    nameInput.type = 'text'; nameInput.maxLength = 60; nameInput.placeholder = 'мыс. CD спектрометрі';
+    save.type = 'button';
+    save.addEventListener('click', function () {
+      try { o.onSave(nameInput.value, state.pairs); } catch (e) { update(e.message); }
+    });
+    saveRow.append(field('Атауы', nameInput), save);
+
     var wrap = el('div', undefined, 'table-wrap');
     wrap.append(table);
-    box.append(form, wrap, summary, apply);
+    box.append(form, wrap, summary, apply, saveRow);
     update();
-    return box;
+    wrapper.append(box);
+    return wrapper;
   }
 
   SL.wavecalView = { render: render };
@@ -5662,6 +5739,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   let fitSummary = null;
   const calibrations = new WeakMap();
   const sources = { csv: 'CSV файлы', camera: 'камера', lab: 'зертхана моделі' };
+  const CORRECTED = ' (калибрленген)';
 
   function options() {
     const width = Number(elements.BaselineNm.value);
@@ -6068,13 +6146,46 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i }),
       onFit: k => showFit(rows, k)
     }));
-    if (rows.length) elements.Peaks.append(SL.wavecalView.render({
+    const saved = savedCorrections();
+    if (rows.length || saved.length) elements.Peaks.append(SL.wavecalView.render({
       rows,
       state: calibrationState(snapshot),
       range: [snapshot.wavelengths[0], snapshot.wavelengths[snapshot.wavelengths.length - 1]],
       candidates: wl => SL.processing.candidates(wl, SL_DATA.species, 5, 8000, 8),
-      onApply: cal => attempt(() => applyCalibration(snapshot, cal))
+      onApply: cal => attempt(() => applyCalibration(snapshot, cal)),
+      saved,
+      onSave(name, pairs) {
+        SL.wavecal.save(localStorage, name, pairs);
+        calibrationState(snapshot).profile = name.trim();
+        renderPeaks();
+        status('«' + name.trim() + '» түзетуі сақталды: осы спектрометрдің келесі файлдарына бір басумен қолданылады.');
+      },
+      onApplySaved: name => applySaved(snapshot, name),
+      onDelete(name) {
+        SL.wavecal.remove(localStorage, name);
+        renderPeaks();
+        status('«' + name + '» түзетуі өшірілді.');
+      }
     }));
+  }
+
+  // қойма қолжетімсіз не бұзылған болса, тізім бос: сақтау кезінде қате көрсетіледі
+  function savedCorrections() {
+    try { return SL.wavecal.list(localStorage); } catch (error) { return []; }
+  }
+
+  // сақталған түзету осы спектрдің аралығына қайта тексеріліп қолданылады
+  function applySaved(snapshot, name) {
+    const profile = SL.wavecal.list(localStorage).find(p => p.name === name);
+    if (!profile) throw new Error('Сақталған түзету табылмады.');
+    const range = [snapshot.wavelengths[0], snapshot.wavelengths[snapshot.wavelengths.length - 1]];
+    const cal = SL.wavecal.fit(profile.pairs, range);
+    const again = snapshot.name.includes(CORRECTED);
+    applyCalibration(snapshot, cal);
+    const shift = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+    status('«' + name + '» түзетуі қолданылды (' + shift(cal.shifts[0]) + ' … ' + shift(cal.shifts[1]) + ' нм).' +
+      (cal.extrapolated ? ' Спектрдің бір шеті жұптардан алыс: ол жақта дәлдік төмен.' : '') +
+      (again ? ' Ескерту: бұл өлшем бұрын да түзетілген.' : '') + ' Сақтау үшін «Тарихқа сақтау» түймесін басыңыз.', again);
   }
 
   function calibrationState(snapshot) {
@@ -6087,7 +6198,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   function applyCalibration(snapshot, cal) {
     const moved = SL.wavecal.apply(snapshot.wavelengths, cal);
     const peaks = (snapshot.peaks || []).map(peak => ({ wavelength: cal.a + cal.b * peak.wavelength, intensity: peak.intensity }));
-    const name = (elements.Name.value.trim() || snapshot.name) + ' (калибрленген)';
+    const name = (elements.Name.value.trim() || snapshot.name).split(CORRECTED).join('') + CORRECTED;
     setActive(measurements.create({ ...snapshot, name: name.slice(0, 120), wavelengths: moved, peaks }));
     status('Түзетілген нұсқа ашылды. Сақтау үшін «Тарихқа сақтау» түймесін басыңыз.');
   }

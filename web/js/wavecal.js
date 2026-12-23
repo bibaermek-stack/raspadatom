@@ -10,6 +10,8 @@
   var MIN_SPREAD = 100;   // нм: масштабты бағалау үшін ең аз алшақтық
   var MAX_SCALE = 0.05;   // |b − 1| шегі
   var MAX_SHIFT = 30;     // нм: деректің шетіндегі ең үлкен түзету
+  var STORAGE_KEY = 'raspadatom.wavecal-profiles.v1';
+  var MAX_PAIRS = 40, MAX_NAME = 60, MAX_PROFILES = 50;
 
   function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
 
@@ -46,5 +48,45 @@
     return Array.from(wavelengths, function (w) { return cal.a + cal.b * w; });
   }
 
-  return { fit: fit, apply: apply, MIN_SPREAD: MIN_SPREAD };
+  // ---------- сақталатын түзетулер (бір спектрометрдің келесі файлдарына) ----------
+  // Жұптар сақталады, түзету әр қолданыста қайта есептеледі: бұзылған мән fit() тексерулерінен өтпейді.
+  function makeProfile(name, pairs) {
+    name = typeof name === 'string' ? name.trim() : '';
+    if (!name || name.length > MAX_NAME) throw new Error('Түзетуге 1–' + MAX_NAME + ' таңбалы атау беріңіз.');
+    if (!Array.isArray(pairs) || pairs.length > MAX_PAIRS) throw new Error('Жұптар тізімі жарамсыз.');
+    fit(pairs);
+    return { name: name, pairs: pairs.map(function (p) { return { measured: p.measured, reference: p.reference }; }) };
+  }
+
+  function list(storage) {
+    var raw, entries;
+    try {
+      raw = storage.getItem(STORAGE_KEY);
+      entries = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(entries)) throw new Error('format');
+      return entries.map(function (e) { return makeProfile(e.name, e.pairs); });
+    } catch (error) {
+      throw new Error('Сақталған түзетулерді браузер қоймасынан оқу мүмкін болмады.');
+    }
+  }
+
+  function write(storage, profiles) {
+    try { storage.setItem(STORAGE_KEY, JSON.stringify(profiles)); }
+    catch (error) { throw new Error('Түзетуді браузер қоймасына жазу мүмкін болмады.'); }
+    return profiles;
+  }
+
+  function save(storage, name, pairs) {
+    var profile = makeProfile(name, pairs), profiles = list(storage);
+    if (profiles.some(function (p) { return p.name === profile.name; })) throw new Error('Бұл атаумен түзету бар.');
+    if (profiles.length >= MAX_PROFILES) throw new Error('Сақталған түзетулер тым көп: біреуін өшіріңіз.');
+    profiles.push(profile);
+    return write(storage, profiles);
+  }
+
+  function remove(storage, name) {
+    return write(storage, list(storage).filter(function (p) { return p.name !== name; }));
+  }
+
+  return { fit: fit, apply: apply, makeProfile: makeProfile, list: list, save: save, remove: remove, MIN_SPREAD: MIN_SPREAD };
 });

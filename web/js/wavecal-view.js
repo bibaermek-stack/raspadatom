@@ -18,9 +18,31 @@
     return box;
   }
 
-  // o: {rows: [{peak}], state: {pairs, open}, range: [λmin, λmax], candidates(λ), onApply(cal)}
+  // Сақталған түзетулер: бір басумен қолдану (спектрометр өзгермесе, келесі файлдарға жарайды)
+  function savedRow(o) {
+    var row = el('div', undefined, 'row wavecal-saved'), select = el('select'), message = el('p', '', 'hint bad wavecal-message');
+    message.setAttribute('role', 'status');
+    o.saved.forEach(function (p) { select.add(new Option(p.name, p.name)); });
+    if (o.state.profile) select.value = o.state.profile;
+    var apply = el('button', 'Қолдану', 'btn small primary'), remove = el('button', 'Өшіру', 'btn small ghost');
+    apply.type = remove.type = 'button';
+    apply.addEventListener('click', function () {
+      o.state.profile = select.value;
+      try { o.onApplySaved(select.value); } catch (e) { message.textContent = e.message; }
+    });
+    remove.addEventListener('click', function () {
+      try { o.onDelete(select.value); o.state.profile = null; } catch (e) { message.textContent = e.message; }
+    });
+    row.append(field('Сақталған түзету', select), apply, remove, message);
+    return row;
+  }
+
+  // o: {rows: [{peak}], state: {pairs, open, profile}, range: [λmin, λmax], candidates(λ), onApply(cal),
+  //     saved: [{name}], onSave(name, pairs), onApplySaved(name), onDelete(name)}
   function render(o) {
-    var state = o.state, box = el('details', undefined, 'wavecal');
+    var state = o.state, wrapper = el('div', undefined, 'wavecal'), box = el('details');
+    if (o.saved.length) wrapper.append(savedRow(o));
+    if (!o.rows.length) return wrapper;                 // шың жоқ: тек сақталған түзетуді қолдануға болады
     box.open = state.open;
     box.addEventListener('toggle', function () { state.open = box.open; });
     box.append(el('summary', 'Толқын ұзындығын калибрлеу'));
@@ -79,7 +101,7 @@
         : 'λ′ = λ ' + (cal.a >= 0 ? '+ ' : '− ') + Math.abs(cal.a).toFixed(3) + ' нм (тек ығысу)') +
         (state.pairs.length > 1 ? ', қалдықтың RMS-і ' + cal.rms.toFixed(3) + ' нм.' : '.') +
         (cal.extrapolated ? ' Спектрдің бір шеті жұптардан алыс: ол жақта түзету дәлдігі төмен.' : '') : '');
-      apply.disabled = !cal;
+      apply.disabled = save.disabled = !cal;
     }
     add.addEventListener('click', function () {
       var measured = o.rows[Number(peakSel.value)].peak.wl, reference = Number(input.value);
@@ -91,11 +113,20 @@
     });
     apply.addEventListener('click', function () { if (cal) o.onApply(cal); });
 
+    var nameInput = el('input'), save = el('button', 'Түзетуді сақтау', 'btn small'), saveRow = el('div', undefined, 'row wavecal-save');
+    nameInput.type = 'text'; nameInput.maxLength = 60; nameInput.placeholder = 'мыс. CD спектрометрі';
+    save.type = 'button';
+    save.addEventListener('click', function () {
+      try { o.onSave(nameInput.value, state.pairs); } catch (e) { update(e.message); }
+    });
+    saveRow.append(field('Атауы', nameInput), save);
+
     var wrap = el('div', undefined, 'table-wrap');
     wrap.append(table);
-    box.append(form, wrap, summary, apply);
+    box.append(form, wrap, summary, apply, saveRow);
     update();
-    return box;
+    wrapper.append(box);
+    return wrapper;
   }
 
   SL.wavecalView = { render: render };

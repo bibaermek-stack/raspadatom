@@ -131,6 +131,10 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .wavecal select { max-width: 100%; }
 .wavecal .num-in { width: 110px; }
 .wavecal table.lines tr { cursor: default; }
+.wavecal-saved, .wavecal-save { align-items: flex-end; margin: 8px 0; }
+.wavecal-saved .field, .wavecal-save .field { margin: 0; flex: 0 1 260px; }
+.wavecal-message { flex-basis: 100%; margin: 0; }
+.wavecal-message:empty { display: none; }
 .peaks h3 { margin: 0; font-size: 13px; }
 .peaks-wrap { max-height: 360px; overflow: auto; margin-top: 6px; }
 .peaks-wrap thead th { position: sticky; top: 0; background: var(--panel); }

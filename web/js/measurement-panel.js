@@ -36,6 +36,7 @@
   let fitSummary = null;
   const calibrations = new WeakMap();
   const sources = { csv: 'CSV файлы', camera: 'камера', lab: 'зертхана моделі' };
+  const CORRECTED = ' (калибрленген)';
 
   function options() {
     const width = Number(elements.BaselineNm.value);
@@ -442,13 +443,46 @@
       onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i }),
       onFit: k => showFit(rows, k)
     }));
-    if (rows.length) elements.Peaks.append(SL.wavecalView.render({
+    const saved = savedCorrections();
+    if (rows.length || saved.length) elements.Peaks.append(SL.wavecalView.render({
       rows,
       state: calibrationState(snapshot),
       range: [snapshot.wavelengths[0], snapshot.wavelengths[snapshot.wavelengths.length - 1]],
       candidates: wl => SL.processing.candidates(wl, SL_DATA.species, 5, 8000, 8),
-      onApply: cal => attempt(() => applyCalibration(snapshot, cal))
+      onApply: cal => attempt(() => applyCalibration(snapshot, cal)),
+      saved,
+      onSave(name, pairs) {
+        SL.wavecal.save(localStorage, name, pairs);
+        calibrationState(snapshot).profile = name.trim();
+        renderPeaks();
+        status('«' + name.trim() + '» түзетуі сақталды: осы спектрометрдің келесі файлдарына бір басумен қолданылады.');
+      },
+      onApplySaved: name => applySaved(snapshot, name),
+      onDelete(name) {
+        SL.wavecal.remove(localStorage, name);
+        renderPeaks();
+        status('«' + name + '» түзетуі өшірілді.');
+      }
     }));
+  }
+
+  // қойма қолжетімсіз не бұзылған болса, тізім бос: сақтау кезінде қате көрсетіледі
+  function savedCorrections() {
+    try { return SL.wavecal.list(localStorage); } catch (error) { return []; }
+  }
+
+  // сақталған түзету осы спектрдің аралығына қайта тексеріліп қолданылады
+  function applySaved(snapshot, name) {
+    const profile = SL.wavecal.list(localStorage).find(p => p.name === name);
+    if (!profile) throw new Error('Сақталған түзету табылмады.');
+    const range = [snapshot.wavelengths[0], snapshot.wavelengths[snapshot.wavelengths.length - 1]];
+    const cal = SL.wavecal.fit(profile.pairs, range);
+    const again = snapshot.name.includes(CORRECTED);
+    applyCalibration(snapshot, cal);
+    const shift = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+    status('«' + name + '» түзетуі қолданылды (' + shift(cal.shifts[0]) + ' … ' + shift(cal.shifts[1]) + ' нм).' +
+      (cal.extrapolated ? ' Спектрдің бір шеті жұптардан алыс: ол жақта дәлдік төмен.' : '') +
+      (again ? ' Ескерту: бұл өлшем бұрын да түзетілген.' : '') + ' Сақтау үшін «Тарихқа сақтау» түймесін басыңыз.', again);
   }
 
   function calibrationState(snapshot) {
@@ -461,7 +495,7 @@
   function applyCalibration(snapshot, cal) {
     const moved = SL.wavecal.apply(snapshot.wavelengths, cal);
     const peaks = (snapshot.peaks || []).map(peak => ({ wavelength: cal.a + cal.b * peak.wavelength, intensity: peak.intensity }));
-    const name = (elements.Name.value.trim() || snapshot.name) + ' (калибрленген)';
+    const name = (elements.Name.value.trim() || snapshot.name).split(CORRECTED).join('') + CORRECTED;
     setActive(measurements.create({ ...snapshot, name: name.slice(0, 120), wavelengths: moved, peaks }));
     status('Түзетілген нұсқа ашылды. Сақтау үшін «Тарихқа сақтау» түймесін басыңыз.');
   }
