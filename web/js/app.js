@@ -687,6 +687,20 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
+  // анықтамалықтан зертханаға өту: line = {name, i} берілсе, сол сызық маңы үлкейтіледі
+  SL.lab = {
+    open: function (sel, line) {
+      state.mystery = null; state.mode = 'emission'; state.range = 'full'; state.zoom = null; state.tr = null;
+      state.sel = sel;
+      document.querySelector('[data-view="lab"]').click();
+      refreshAll();
+      if (!line) { setZoom(null); return; }
+      var sp = byName[line.name], wl = sp.wl[line.i];
+      setZoom([Math.max(200, wl - 15), Math.min(900, wl + 15)]);
+      selectTransition(sp, line.i);
+    }
+  };
+
   var CAP_BENCH = 'Снелл заңы: көк сәуле күштірек бұрылады. Дисперсия үлкейтілген; УК әйнекте жұтылады.';
   function setScene(name) {
     state.scene = name;

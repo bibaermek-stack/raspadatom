@@ -17,6 +17,7 @@
       <button type="button" data-view="lab" aria-pressed="true">Зертхана</button>
       <button type="button" data-view="cam" aria-pressed="false">Камера</button>
       <button type="button" data-view="measure" aria-pressed="false">Өлшеулер</button>
+      <button type="button" data-view="ref" aria-pressed="false">Анықтамалық</button>
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
     <button type="button" class="btn small ghost top-btn" id="themeBtn">◐ Жүйе</button>
@@ -315,6 +316,39 @@
     <p class="footer" id="camFooter"></p>
   </div>
 
+  <main id="viewRef" class="ref-layout" hidden>
+    <section class="panel" aria-labelledby="h-ptable">
+      <header><h2 id="h-ptable">Периодтық кесте</h2><span class="hint grow">Деректе бар элементтер белсенді</span></header>
+      <div class="body"><div class="ptable" id="ptable"></div></div>
+    </section>
+    <section class="panel" aria-labelledby="h-element">
+      <header><h2 id="h-element">Элемент</h2></header>
+      <div class="body" id="elementCard"></div>
+    </section>
+    <section class="panel ref-search" aria-labelledby="h-search">
+      <header><h2 id="h-search">Сызық іздеу</h2><span class="hint grow" id="refCount" role="status"></span>
+        <button class="btn small" id="refCsv" type="button">CSV жүктеу</button></header>
+      <div class="body">
+        <div class="ref-filters">
+          <label class="field">Түр <select id="refSpecies"></select></label>
+          <label class="field">Толқын маңында, нм <input id="refCenter" type="number" min="200" max="900" step="0.01" placeholder="589.0"></label>
+          <label class="field">±, нм <input id="refTol" type="number" min="0.05" max="50" step="0.1" value="0.5"></label>
+          <label class="field">λ бастап, нм <input id="refLo" type="number" min="200" max="900" step="1" placeholder="200"></label>
+          <label class="field">λ дейін, нм <input id="refHi" type="number" min="200" max="900" step="1" placeholder="900"></label>
+          <label class="field">Күші есептелетін T <select id="refT"><option value="6000">6000 K</option><option value="8000" selected>8000 K</option><option value="10000">10000 K</option><option value="12000">12000 K</option></select></label>
+          <label class="field">Реттеу <select id="refSort"><option value="strength">Күші бойынша</option><option value="wl" selected>Толқын ұзындығы бойынша</option></select></label>
+        </div>
+        <p class="hint">Жолды басыңыз: сызық зертханада ашылады. Күші — сол түрдің ең күшті LTE сызығына қатынасы.</p>
+        <div class="table-wrap">
+          <table class="lines" id="refTable">
+            <thead><tr><th>Түр</th><th>λ, нм</th><th>Күші</th><th>A<sub>ki</sub>, с⁻¹</th><th>E<sub>i</sub>, эВ</th><th>E<sub>k</sub>, эВ</th><th>Ауысу</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
   <main id="viewMeasure" class="measurement-layout" hidden>
     <section class="panel" aria-labelledby="h-measurement">
       <header><h2 id="h-measurement">Өлшеу және салыстыру</h2></header>
@@ -377,7 +411,9 @@
 <script src="js/boltzmann-view.js"></script>
 <script src="js/measurement-panel.js"></script>
 <script src="js/share.js"></script>
+<script src="js/reference.js"></script>
 <script src="js/app.js"></script>
+<script src="js/reference-view.js"></script>
 <script src="js/campanel.js"></script>
 </body>
 </html>

@@ -73,6 +73,22 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     await page.waitForTimeout(300);
     const linked = await page.evaluate(() => [window.__SL.state.sel.map(s => s.name).join(), window.__SL.state.T, window.__SL.state.range].join('|'));
     check(linked === 'Na I,Hg I|12000|vis', name + ': сілтемеден күй қалпына келмеді: ' + linked);
+    // анықтамалық: элемент картасы, толқын бойынша іздеу, жолдан зертханаға өту
+    await page.click('[data-view=ref]');
+    await page.click('#ptable button[data-z="80"]');
+    check(/Сынап/.test(await page.textContent('#elementCard')), name + ': элемент картасы ашылмады');
+    await page.fill('#refCenter', '589.0');
+    check(/Na I/.test(await page.locator('#refTable tbody tr').first().textContent()), name + ': 589 нм маңында Na I бірінші емес');
+    const overRef = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overRef <= 1, name + ': анықтамалық: көлденең скролл ' + overRef + 'px');
+    const [csv] = await Promise.all([page.waitForEvent('download'), page.click('#refCsv')]);
+    check(/^species,wavelength_nm/.test(fs.readFileSync(await csv.path(), 'utf8')), name + ': CSV жарамсыз');
+    await page.locator('#refTable tbody tr').first().click();
+    await page.waitForTimeout(250);
+    const fromRef = await page.evaluate(() => [window.__SL.state.sel.map(s => s.name).join(), !document.getElementById('viewLab').hidden].join('|'));
+    check(fromRef === 'Na I|true', name + ': анықтамалықтан зертханаға өтпеді: ' + fromRef);
+    await page.click('#labZoomReset');
+
     // барлық түр үшін өту тексеру: әр түрді таңдау қатесіз
     const names = await page.$$eval('#speciesGrid .sp', b => b.map(x => x.dataset.n));
     for (const n of names) { await page.click('.sp[data-n="' + n + '"]'); await page.waitForTimeout(20); }
