@@ -84,6 +84,7 @@
     fillChoices(elements.History, 'Өлшем таңдаңыз', record =>
       record.name + ' · ' + date.format(new Date(record.createdAt)));
     fillChoices(elements.Compare, 'Салыстырмау', record => record.name);
+    document.dispatchEvent(new CustomEvent('spectra-measurements'));
   }
 
   function updateButtons() {

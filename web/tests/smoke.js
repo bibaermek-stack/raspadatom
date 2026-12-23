@@ -202,6 +202,16 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       const overPeaks = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(overPeaks <= 1, name + ': шыңдар: көлденең скролл ' + overPeaks + 'px');
     }
+    await page.click('[data-view=measure]');
+    await page.click('#absDemo');
+    check(/c = 1[67]\.\d+ ± 0\.\d+ мг\/л/.test(await page.textContent('#absResult')), name + ': жұтылу: демо концентрациясы табылмады');
+    if (name === 'desktop') {
+      const absCsv = page.waitForEvent('download');
+      await page.click('#absCsv');
+      assert.match(fs.readFileSync(await (await absCsv).path(), 'utf8'), /^role,name,concentration[\s\S]*\r\nunknown,/);
+    }
+    const overAbs = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overAbs <= 1, name + ': жұтылу: көлденең скролл ' + overAbs + 'px');
     check(errs.length === 0, name + ': консоль қателері: ' + errs.slice(0, 3).join(' | '));
     await page.close();
   }

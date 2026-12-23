@@ -420,6 +420,29 @@
         <p class="hint">Тарих осы браузерде сақталады. Графикте әр спектр өз қарқындылығының ең үлкен абсолют мәніне бөлінеді.</p>
       </div>
     </section>
+    <section class="panel absorb-panel" aria-labelledby="h-absorb">
+      <header><h2 id="h-absorb">Жұтылу өлшеу (Бер–Ламберт)</h2><span class="hint grow">A = −lg((I − D)/(I₀ − D))</span>
+        <button class="btn small" id="absDemo" type="button">Демо деректер</button></header>
+      <div class="body">
+        <p class="hint">Таза еріткішті (I₀) және концентрациясы белгілі 3–5 үлгіні камерадан не CSV-ден өлшеулер тарихына сақтап, төменде таңдаңыз. Камераның экспозициясы мен ақ балансы барлық өлшеуде бірдей болуы керек.</p>
+        <div class="abs-setup">
+          <label class="field">Эталон I₀ <select id="absRef"></select></label>
+          <label class="field">Қараңғы кадр D <select id="absDark"></select></label>
+          <label class="field">Толқын, нм (бос болса авто) <input id="absWl" type="number" min="200" max="900" step="0.1"></label>
+          <label class="field">Орташалау ±, нм <input id="absBand" type="number" min="0" max="50" step="1"></label>
+          <label class="field">Концентрация бірлігі <input id="absUnit" type="text" maxlength="20"></label>
+        </div>
+        <div class="table-wrap"><table class="lines" id="absTable"><thead><tr><th>Стандарт өлшемі</th><th>Концентрация</th><th>A</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="row abs-row"><button class="btn small" id="absAdd" type="button">+ Стандарт</button>
+          <label class="field">Белгісіз үлгі <select id="absUnknown"></select></label></div>
+        <div id="absResult" role="status"></div>
+        <div class="abs-graphs">
+          <figure><canvas id="absSpectra" role="img" aria-label="Стандарттар мен белгісіз үлгінің жұтылу спектрлері"></canvas><figcaption class="hint" id="absReadout"></figcaption></figure>
+          <figure><canvas id="absCal" role="img" aria-label="Калибрлеу түзуі"></canvas></figure>
+        </div>
+        <button class="btn small" id="absCsv" type="button" disabled>Калибрлеу CSV</button>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -448,6 +471,8 @@
 <script src="js/peakfit.js"></script>
 <script src="js/peaks-view.js"></script>
 <script src="js/measurement-panel.js"></script>
+<script src="js/absorbance.js"></script>
+<script src="js/absorbance-view.js"></script>
 <script src="js/share.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/app.js"></script>
