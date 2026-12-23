@@ -90,6 +90,17 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .ref-filters .field { margin: 0; }
 .ref-search .table-wrap { max-height: 520px; overflow: auto; }
 .ref-search thead th { position: sticky; top: 0; background: var(--panel); }
+.quiz-layout { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 980px; width: 100%; margin: 0 auto; }
+#quizStrip { display: block; width: 100%; height: 56px; border-radius: 6px; }
+#quizGraph { display: block; width: 100%; height: 240px; margin-top: 8px; border-radius: 6px; }
+.quiz-verdict { margin: 12px 0 8px; }
+.quiz-options { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); margin-bottom: 10px; }
+.quiz-opt { text-align: left; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-2); color: var(--fg); }
+.quiz-opt:hover:not([disabled]) { border-color: var(--accent); }
+.quiz-opt[disabled] { cursor: default; }
+.quiz-opt .num { color: var(--muted); margin-right: 6px; }
+.quiz-opt.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 18%, var(--panel-2)); }
+.quiz-opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 18%, var(--panel-2)); }
 .share-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 0 12px 8px; }
 .share-box input { flex: 1 1 220px; min-width: 0; padding: 4px 8px; font: 12px var(--font-mono); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); }
 
@@ -306,6 +317,6 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
+  .graph-tools .btn, .top-btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }

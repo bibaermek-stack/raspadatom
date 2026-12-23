@@ -18,6 +18,7 @@
       <button type="button" data-view="cam" aria-pressed="false">Камера</button>
       <button type="button" data-view="measure" aria-pressed="false">Өлшеулер</button>
       <button type="button" data-view="ref" aria-pressed="false">Анықтамалық</button>
+      <button type="button" data-view="quiz" aria-pressed="false">Тест</button>
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
     <button type="button" class="btn small ghost top-btn" id="themeBtn">◐ Жүйе</button>
@@ -349,6 +350,27 @@
     </section>
   </main>
 
+  <main id="viewQuiz" class="quiz-layout" hidden>
+    <section class="panel" aria-labelledby="h-quiz">
+      <header><h2 id="h-quiz">Тест: бұл қай элемент?</h2>
+        <div class="seg" id="quizLevel" role="group" aria-label="Деңгей">
+          <button type="button" data-level="easy" aria-pressed="true">Жеңіл</button>
+          <button type="button" data-level="medium" aria-pressed="false">Орта</button>
+          <button type="button" data-level="hard" aria-pressed="false">Қиын</button>
+        </div>
+        <span class="grow"></span><span class="hint" id="quizScore" role="status"></span></header>
+      <div class="body">
+        <canvas id="quizStrip" role="img" aria-label="Жұмбақ спектрдің түсті жолағы"></canvas>
+        <canvas id="quizGraph" role="img" aria-label="Жұмбақ спектрдің графигі"></canvas>
+        <p id="quizVerdict" class="quiz-verdict" role="status"></p>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="row"><button type="button" class="btn small primary" id="quizNext" hidden>Келесі сұрақ</button>
+          <button type="button" class="btn small" id="quizOpen" hidden>Зертханада ашу</button></div>
+        <p class="hint">Пернетақтада 1–4: жауап таңдау, Enter: келесі сұрақ. Жеңіл деңгейде 1, ортада 2, қиында 3 ұпай.</p>
+      </div>
+    </section>
+  </main>
+
   <main id="viewMeasure" class="measurement-layout" hidden>
     <section class="panel" aria-labelledby="h-measurement">
       <header><h2 id="h-measurement">Өлшеу және салыстыру</h2></header>
@@ -412,8 +434,10 @@
 <script src="js/measurement-panel.js"></script>
 <script src="js/share.js"></script>
 <script src="js/reference.js"></script>
+<script src="js/quiz.js"></script>
 <script src="js/app.js"></script>
 <script src="js/reference-view.js"></script>
+<script src="js/quiz-view.js"></script>
 <script src="js/campanel.js"></script>
 </body>
 </html>

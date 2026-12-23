@@ -89,6 +89,20 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     check(fromRef === 'Na I|true', name + ': анықтамалықтан зертханаға өтпеді: ' + fromRef);
     await page.click('#labZoomReset');
 
+    // тест: дұрыс жауап ұпай қосады, келесі сұрақ шығады; #quiz сілтемесі бірден ашылады
+    await page.goto('file://' + file + '#quiz');
+    await page.waitForTimeout(500);
+    check(await page.locator('.quiz-opt').count() === 4, name + ': тест сұрағы шықпады');
+    const correct = await page.evaluate(() => window.__SL.quiz.q.options.findIndex(o => window.SL.quiz.isCorrect(window.__SL.quiz.q, o)));
+    await page.click('.quiz-opt[data-k="' + correct + '"]');
+    check(/Дұрыс!/.test(await page.textContent('#quizVerdict')) && /Ұпай: 1 /.test(await page.textContent('#quizScore')), name + ': дұрыс жауап есептелмеді');
+    await page.click('#quizNext');
+    check(await page.locator('.quiz-opt:not([disabled])').count() === 4, name + ': келесі сұрақ шықпады');
+    const overQuiz = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overQuiz <= 1, name + ': тест: көлденең скролл ' + overQuiz + 'px');
+    await page.click('[data-view=lab]');
+    await page.waitForTimeout(200);
+
     // барлық түр үшін өту тексеру: әр түрді таңдау қатесіз
     const names = await page.$$eval('#speciesGrid .sp', b => b.map(x => x.dataset.n));
     for (const n of names) { await page.click('.sp[data-n="' + n + '"]'); await page.waitForTimeout(20); }

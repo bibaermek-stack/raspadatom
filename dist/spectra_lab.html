@@ -98,6 +98,17 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .ref-filters .field { margin: 0; }
 .ref-search .table-wrap { max-height: 520px; overflow: auto; }
 .ref-search thead th { position: sticky; top: 0; background: var(--panel); }
+.quiz-layout { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 980px; width: 100%; margin: 0 auto; }
+#quizStrip { display: block; width: 100%; height: 56px; border-radius: 6px; }
+#quizGraph { display: block; width: 100%; height: 240px; margin-top: 8px; border-radius: 6px; }
+.quiz-verdict { margin: 12px 0 8px; }
+.quiz-options { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); margin-bottom: 10px; }
+.quiz-opt { text-align: left; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-2); color: var(--fg); }
+.quiz-opt:hover:not([disabled]) { border-color: var(--accent); }
+.quiz-opt[disabled] { cursor: default; }
+.quiz-opt .num { color: var(--muted); margin-right: 6px; }
+.quiz-opt.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 18%, var(--panel-2)); }
+.quiz-opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 18%, var(--panel-2)); }
 .share-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 0 12px 8px; }
 .share-box input { flex: 1 1 220px; min-width: 0; padding: 4px 8px; font: 12px var(--font-mono); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); }
 
@@ -314,7 +325,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
+  .graph-tools .btn, .top-btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }
 
@@ -329,6 +340,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       <button type="button" data-view="cam" aria-pressed="false">Камера</button>
       <button type="button" data-view="measure" aria-pressed="false">Өлшеулер</button>
       <button type="button" data-view="ref" aria-pressed="false">Анықтамалық</button>
+      <button type="button" data-view="quiz" aria-pressed="false">Тест</button>
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
     <button type="button" class="btn small ghost top-btn" id="themeBtn">◐ Жүйе</button>
@@ -656,6 +668,27 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
             <tbody></tbody>
           </table>
         </div>
+      </div>
+    </section>
+  </main>
+
+  <main id="viewQuiz" class="quiz-layout" hidden>
+    <section class="panel" aria-labelledby="h-quiz">
+      <header><h2 id="h-quiz">Тест: бұл қай элемент?</h2>
+        <div class="seg" id="quizLevel" role="group" aria-label="Деңгей">
+          <button type="button" data-level="easy" aria-pressed="true">Жеңіл</button>
+          <button type="button" data-level="medium" aria-pressed="false">Орта</button>
+          <button type="button" data-level="hard" aria-pressed="false">Қиын</button>
+        </div>
+        <span class="grow"></span><span class="hint" id="quizScore" role="status"></span></header>
+      <div class="body">
+        <canvas id="quizStrip" role="img" aria-label="Жұмбақ спектрдің түсті жолағы"></canvas>
+        <canvas id="quizGraph" role="img" aria-label="Жұмбақ спектрдің графигі"></canvas>
+        <p id="quizVerdict" class="quiz-verdict" role="status"></p>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="row"><button type="button" class="btn small primary" id="quizNext" hidden>Келесі сұрақ</button>
+          <button type="button" class="btn small" id="quizOpen" hidden>Зертханада ашу</button></div>
+        <p class="hint">Пернетақтада 1–4: жауап таңдау, Enter: келесі сұрақ. Жеңіл деңгейде 1, ортада 2, қиында 3 ұпай.</p>
       </div>
     </section>
   </main>
@@ -4641,6 +4674,95 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
 </script>
 <script>
+/* js/quiz.js */
+/* Тест: синтетикалық спектрден элементті табу. Сұрақ таза функциямен құралады (rng берілсе, қайталанады).
+   easy — бір элемент, көрінетін аймақ, аз шу; medium — кез келген элемент, толық аралық; hard — екі элементтің қоспасы. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./reference.js'));
+  else { root.SL = root.SL || {}; root.SL.quiz = factory(root.SL.reference); }
+})(typeof window !== 'undefined' ? window : globalThis, function (R) {
+  'use strict';
+
+  var LEVELS = {
+    easy: { label: 'Жеңіл', points: 1, mix: 1, noise: [0.001, 0.004], T: [8000, 10000], range: [380, 780] },
+    medium: { label: 'Орта', points: 2, mix: 1, noise: [0.005, 0.015], T: [6000, 11000], range: [200, 900] },
+    hard: { label: 'Қиын', points: 3, mix: 2, noise: [0.01, 0.025], T: [6000, 12000], range: [200, 900] }
+  };
+
+  function pick(list, rng) { return list[Math.floor(rng() * list.length)]; }
+  function between(range, rng) { return range[0] + rng() * (range[1] - range[0]); }
+  function sample(list, n, rng) {
+    var pool = list.slice(), out = [];
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    return out;
+  }
+  function shuffle(list, rng) { return sample(list, list.length, rng); }
+  function key(names) { return names.slice().sort().join('+'); }
+
+  // Жеңіл деңгей үшін: T кезіндегі ең күшті сызығы көрінетін аймақта болатын элементтер
+  function easyPool(species) {
+    return species.filter(function (s) {
+      var rel = R.relative(s, 9000);
+      for (var i = 0; i < rel.length; i++) if (rel[i] === 1) return s.wl[i] >= 380 && s.wl[i] <= 780;
+      return false;
+    });
+  }
+
+  function options(truth, pool, rng) {
+    var names = pool.map(function (s) { return s.name; });
+    if (truth.length === 1) {
+      return shuffle([truth].concat(sample(names.filter(function (n) { return n !== truth[0]; }), 3, rng).map(function (n) { return [n]; })), rng);
+    }
+    // қоспада жалған нұсқалардың екеуі бір элементі дұрыс болатындай: жай алып тастау әдісі жұмыс істемесін
+    var others = names.filter(function (n) { return truth.indexOf(n) < 0; });
+    var out = [truth], seen = {};
+    seen[key(truth)] = true;
+    var guard = 0;
+    while (out.length < 4 && guard++ < 100) {
+      var cand = out.length < 3 ? [truth[out.length - 1], pick(others, rng)] : sample(others, 2, rng);
+      if (!seen[key(cand)]) { seen[key(cand)] = true; out.push(cand); }
+    }
+    return shuffle(out, rng);
+  }
+
+  function makeQuestion(species, level, rng) {
+    var L = LEVELS[level] || LEVELS.easy;
+    var pool = L === LEVELS.easy ? easyPool(species) : species;
+    var chosen = sample(pool, L.mix, rng);
+    var truth = chosen.map(function (s) { return s.name; });
+    return {
+      level: level, truth: truth, options: options(truth, pool, rng),
+      sel: chosen.map(function (s, k) { return { name: s.name, conc: k ? 0.5 + 0.5 * rng() : 1 }; }),
+      T: Math.round(between(L.T, rng) / 100) * 100, fwhm: 0.9 + rng() * 0.8, eta: rng(), noise: between(L.noise, rng),
+      seed: 1 + Math.floor(rng() * 1e6), range: L.range.slice(), points: L.points
+    };
+  }
+
+  function isCorrect(question, option) { return key(question.truth) === key(option); }
+
+  // score: {points, asked, right, streak, best}
+  function answer(score, question, option) {
+    var ok = isCorrect(question, option), streak = ok ? score.streak + 1 : 0;
+    return {
+      points: score.points + (ok ? question.points : 0), asked: score.asked + 1, right: score.right + (ok ? 1 : 0),
+      streak: streak, best: Math.max(score.best, streak)
+    };
+  }
+
+  function emptyScore() { return { points: 0, asked: 0, right: 0, streak: 0, best: 0 }; }
+  function readScore(storage) {
+    try {
+      var v = JSON.parse(storage.getItem('spectra-quiz') || 'null'), base = emptyScore();
+      if (v) Object.keys(base).forEach(function (k) { if (Number.isFinite(v[k]) && v[k] >= 0) base[k] = v[k]; });
+      return base;
+    } catch (e) { return emptyScore(); }
+  }
+
+  return { LEVELS: LEVELS, easyPool: easyPool, makeQuestion: makeQuestion, isCorrect: isCorrect, answer: answer, emptyScore: emptyScore, readScore: readScore };
+});
+
+</script>
+<script>
 /* js/app.js */
 /* Спектр зертханасы: интерфейс. Физика — physics.js, ЖИ — ai.js, 3D — atomscene.js / benchscene.js. */
 (function () {
@@ -5542,6 +5664,161 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
 </script>
 <script>
+/* js/quiz-view.js */
+/* Тест бөлімі: спектрді салу, жауап қабылдау, түсіндірме. Логикасы quiz.js ішінде. */
+(function () {
+  'use strict';
+  var SL = window.SL, D = window.SL_DATA, P = SL.physics, R = SL.reference, Q = SL.quiz;
+  var species = D.species, byName = {};
+  species.forEach(function (s) { byName[s.name] = s; });
+  var MARK = ['#f0b64a', '#4fd1ff'];
+
+  function $(s) { return document.querySelector(s); }
+  function roman(c) { return c === 0 ? 'I' : 'II'; }
+  function sname(n) { var s = byName[n]; return s.sym + ' ' + roman(s.charge); }
+  function label(names) { return names.map(function (n) { return byName[n].kk + ' (' + sname(n) + ')'; }).join(' + '); }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var storage = null;
+  try { storage = window.localStorage; } catch (e) { /* жабық орта: ұпай тек осы бетте */ }
+  var state = { level: 'easy', q: null, spec: null, chosen: null, score: storage ? Q.readScore(storage) : Q.emptyScore() };
+
+  function fit(cv) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return null;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h, dpr: dpr };
+  }
+
+  // [lo, hi] нм кесіндісінің ең үлкен мәні: тар сызық пиксель арасында жоғалып кетпесін
+  function peakIn(spec, lo, hi) {
+    var a = Math.max(0, Math.floor(P.wlToIndex(lo))), b = Math.min(spec.length - 1, Math.ceil(P.wlToIndex(hi))), m = 0;
+    for (var i = a; i <= b; i++) if (spec[i] > m) m = spec[i];
+    return m;
+  }
+
+  function drawStrip() {
+    var f = fit($('#quizStrip')); if (!f) return;
+    var ctx = f.ctx, W = f.w, H = f.h, r = state.q.range, n = Math.round(W * f.dpr), step = (r[1] - r[0]) / n;
+    var top = peakIn(state.spec, Math.max(380, r[0]), Math.min(780, r[1])) || 1;
+    ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, W, H);
+    for (var x = 0; x < n; x++) {
+      var lo = r[0] + x * step, v = Math.min(1, peakIn(state.spec, lo, lo + step) / top);
+      if (v < 0.01 || !P.isVisible(lo)) continue;
+      ctx.globalAlpha = Math.min(1, Math.sqrt(v) * 1.15);
+      ctx.fillStyle = P.rgbCss(P.wlColor(lo), 1);
+      ctx.fillRect(x / f.dpr, 0, 1 / f.dpr + 0.3, H);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawGraph() {
+    var f = fit($('#quizGraph')); if (!f) return;
+    var ctx = f.ctx, W = f.w, H = f.h, r = state.q.range, ML = 14, MR = 14, MT = 18, MB = 22;
+    var pw = W - ML - MR, ph = H - MT - MB, bot = MT + ph;
+    var top = peakIn(state.spec, r[0], r[1]) || 1;
+    function X(wl) { return ML + (wl - r[0]) / (r[1] - r[0]) * pw; }
+    function Y(v) { return bot - Math.min(1.05, v / top) / 1.05 * ph; }
+    ctx.fillStyle = css('--graph-bg'); ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = css('--graph-grid'); ctx.fillStyle = css('--graph-axis');
+    ctx.font = '11px "JetBrains Mono", ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (var wl = Math.ceil(r[0] / 100) * 100; wl <= r[1]; wl += 100) {
+      ctx.beginPath(); ctx.moveTo(X(wl), MT); ctx.lineTo(X(wl), bot); ctx.stroke();
+      ctx.fillText(String(wl), X(wl), bot + 6);
+    }
+    var i0 = Math.ceil(P.wlToIndex(r[0])), i1 = Math.floor(P.wlToIndex(r[1]));
+    ctx.beginPath();
+    for (var i = i0; i <= i1; i++) { var x = X(P.indexToWl(i)), y = Y(state.spec[i]); if (i === i0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.strokeStyle = css('--graph-curve'); ctx.lineWidth = 1.2; ctx.stroke();
+    if (!state.chosen) return;
+
+    // жауаптан кейін: дұрыс түрлердің ең күшті сызықтары
+    var placed = [];
+    ctx.textBaseline = 'bottom'; ctx.font = '600 10.5px Inter, system-ui, sans-serif';
+    state.q.truth.forEach(function (name, k) {
+      R.search([byName[name]], { lo: r[0], hi: r[1], T: state.q.T, sort: 'strength' }).slice(0, 5).forEach(function (row) {
+        var x = X(row.wl), y = Y(peakIn(state.spec, row.wl - 0.6, row.wl + 0.6));
+        ctx.strokeStyle = MARK[k]; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x, bot); ctx.lineTo(x, bot - 10); ctx.stroke();
+        if (placed.some(function (p) { return Math.abs(p - x) < 46; }) || x < 24 || x > W - 24) return;
+        placed.push(x);
+        ctx.fillStyle = MARK[k]; ctx.fillText(sname(name) + ' ' + Math.round(row.wl), x, Math.max(MT - 2, y - 3));
+      });
+    });
+  }
+
+  function renderScore() {
+    var s = state.score;
+    $('#quizScore').textContent = 'Ұпай: ' + s.points + ' · Дұрыс: ' + s.right + '/' + s.asked + ' · Серия: ' + s.streak + ' · Үздік серия: ' + s.best;
+  }
+
+  function draw() { if (state.q) { drawStrip(); drawGraph(); } }
+
+  function next() {
+    var q = Q.makeQuestion(species, state.level, Math.random);
+    state.q = q; state.chosen = null;
+    var clean = P.emissionClean(q.sel.map(function (s) { return { sp: byName[s.name], conc: s.conc }; }), q.T, q.fwhm, q.eta, 0).clean;
+    state.spec = P.addNoise(clean, { read: q.noise, shot: q.noise * 0.7, baseline: 0.0005 + q.noise * 0.5 }, q.seed);
+    $('#quizOptions').innerHTML = q.options.map(function (names, k) {
+      return '<button type="button" class="quiz-opt" data-k="' + k + '"><span class="num">' + (k + 1) + '</span> ' + label(names) + '</button>';
+    }).join('');
+    $('#quizVerdict').textContent = q.level === 'hard' ? 'Қоспада екі элемент бар. Қай жұп?' : 'Бұл қай элементтің спектрі?';
+    $('#quizNext').hidden = true; $('#quizOpen').hidden = true;
+    draw();
+  }
+
+  function choose(k) {
+    var q = state.q;
+    if (!q || state.chosen || !q.options[k]) return;
+    state.chosen = q.options[k];
+    var ok = Q.isCorrect(q, state.chosen);
+    state.score = Q.answer(state.score, q, state.chosen);
+    try { if (storage) storage.setItem('spectra-quiz', JSON.stringify(state.score)); } catch (e) { /* сақталмаса да ойын жалғасады */ }
+    Array.prototype.forEach.call(document.querySelectorAll('.quiz-opt'), function (b) {
+      var opt = q.options[+b.dataset.k];
+      b.disabled = true;
+      if (Q.isCorrect(q, opt)) b.classList.add('right');
+      else if (+b.dataset.k === k) b.classList.add('wrong');
+    });
+    var lines = q.truth.map(function (n) {
+      var top = R.topVisible(byName[n], q.T, 3).map(function (r) { return r.wl.toFixed(1); });
+      return byName[n].kk + (top.length ? ': ' + top.join(', ') + ' нм' : '');
+    });
+    $('#quizVerdict').innerHTML = (ok ? '<span class="good">Дұрыс! +' + q.points + ' ұпай.</span> ' : '<span class="bad">Қате.</span> ') +
+      'Жауабы: <b>' + label(q.truth) + '</b>, T = ' + q.T + ' K. Ең күшті көрінетін сызықтар: ' + lines.join('; ') + '.';
+    $('#quizNext').hidden = false; $('#quizOpen').hidden = false;
+    $('#quizNext').focus();
+    renderScore(); drawGraph();
+  }
+
+  function setLevel(level) {
+    state.level = level;
+    Array.prototype.forEach.call(document.querySelectorAll('#quizLevel button'), function (b) { b.setAttribute('aria-pressed', b.dataset.level === level ? 'true' : 'false'); });
+    next();
+  }
+
+  function init() {
+    $('#quizLevel').addEventListener('click', function (e) { var b = e.target.closest('button[data-level]'); if (b) setLevel(b.dataset.level); });
+    $('#quizOptions').addEventListener('click', function (e) { var b = e.target.closest('.quiz-opt'); if (b) choose(+b.dataset.k); });
+    $('#quizNext').addEventListener('click', next);
+    $('#quizOpen').addEventListener('click', function () { SL.lab.open(state.q.sel.slice()); });
+    document.addEventListener('keydown', function (e) {
+      if ($('#viewQuiz').hidden || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      if (/^[1-4]$/.test(e.key)) choose(+e.key - 1);
+      else if (e.key === 'Enter' && state.chosen && e.target.tagName !== 'BUTTON') next();
+    });
+    window.addEventListener('resize', function () { if (!$('#viewQuiz').hidden) { if (!state.q) next(); else draw(); } });
+    new MutationObserver(function () { if (!$('#viewQuiz').hidden) draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    renderScore();
+    window.__SL.quiz = state;
+  }
+
+  init();
+})();
+
+</script>
+<script>
 /* js/campanel.js */
 /* «Камера» бөлімінің интерфейсі: сурет (файл / фото / тікелей камера / виртуал камера) → жолақ → спектр → калибровка → ЖИ.
    Есептеу — camera.js, виртуал сурет — camsim.js, модель — ai.js (камера домені, SL_MODEL_CAM). */
@@ -5555,7 +5832,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   var hasCamera = Boolean(MC && SL && SL.camera);
-  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'] };
+  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'] };
   $('#viewSeg').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view);
   });
@@ -5583,6 +5860,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   function viewFromHash() {
     if (location.hash === views.measure[1]) return 'measure';
     if (location.hash === views.ref[1]) return 'ref';
+    if (location.hash === views.quiz[1]) return 'quiz';
     if (hasCamera && location.hash === views.cam[1]) return 'cam';
     return 'lab';
   }
