@@ -110,6 +110,14 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
         buffer: Buffer.from('wavelength_nm,intensity\n800,0\n810,1\n820,0\n')
       });
       await page.waitForFunction(() => document.querySelector('#measurementAnalysis').textContent.includes('Құрамы белгісіз'));
+      // кең диапазонды CSV: зертхана моделі, болжам NIST сызықтарымен расталады
+      const byName = Object.fromEntries(D.species.map(s => [s.name, s]));
+      const mix = PH.emissionClean([{ sp: byName['Fe I'], conc: 1 }, { sp: byName['Ca II'], conc: 0.8 }], 9000, 1.2, 0.5, 0);
+      await page.locator('#measurementFile').setInputFiles({
+        name: 'libs.csv', mimeType: 'text/csv',
+        buffer: Buffer.from('wavelength_nm,intensity\n' + Array.from(mix.clean, (v, i) => PH.indexToWl(i) + ',' + v).join('\n'))
+      });
+      await page.waitForFunction(() => /зертхана моделімен.*Сызықтармен қолдау тапқан түрлер:.*Ca II/.test(document.querySelector('#measurementAnalysis').textContent));
       await page.selectOption('#measurementCompare', saved);
       assert.match(await page.textContent('#measurementSummary'), /Үзік сызық.*Лаборатория үлгісі/);
       const download = page.waitForEvent('download');

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const { SL, SL_MEASUREMENTS: measurements, SL_DATA, SL_MODEL_CAM } = window;
+  const { SL, SL_MEASUREMENTS: measurements, SL_DATA, SL_MODEL, SL_MODEL_CAM } = window;
   const elements = {};
   for (const name of ['Name', 'File', 'Save', 'Export', 'History', 'Compare', 'Open', 'Remove',
     'Status', 'Graph', 'Summary', 'Analysis']) {
@@ -25,6 +25,7 @@
   let active = null;
   let records = [];
   let cameraModel;
+  let labModel;
   let analysis;
   let importRequest = 0;
 
@@ -172,18 +173,30 @@
     ctx.restore();
   }
 
+  // 200–900 нм-нің көп бөлігі өлшенген болса — зертхана моделі, әйтпесе камера моделі (380–780 нм).
+  function analyse(snapshot) {
+    const species = SL_DATA.species;
+    if (SL_MODEL && SL.labAnalysis) {
+      labModel = labModel || new SL.ai.Model(SL_MODEL);
+      const lab = SL.labAnalysis.assess(snapshot, labModel, species);
+      if (lab) return { lab: true, ...lab };
+    }
+    if (!SL_MODEL_CAM) return null;
+    cameraModel = cameraModel || new SL.ai.Model(SL_MODEL_CAM);
+    const byName = Object.fromEntries(species.map(entry => [entry.name, entry]));
+    return SL.spectrumConfidence.assessMeasurement(snapshot, cameraModel, byName, species, SL.camera).summary;
+  }
+
   function displayAnalysis() {
     elements.Analysis.replaceChildren();
     if (!active || active.source !== 'csv') return;
-    elements.Analysis.textContent = 'Талдау 380–780 нм аймағындағы камера моделіне негізделеді. ' +
-      'Модель камера спектрін имитациялайтын синтетикалық деректерде оқытылған.';
-    if (!SL_MODEL_CAM) return;
-    if (!cameraModel) cameraModel = new SL.ai.Model(SL_MODEL_CAM);
-    if (!analysis) {
-      const species = SL_DATA.species;
-      const byName = Object.fromEntries(species.map(entry => [entry.name, entry]));
-      analysis = SL.spectrumConfidence.assessMeasurement(active, cameraModel, byName, species, SL.camera).summary;
-    }
+    if (!analysis) analysis = analyse(active);
+    if (!analysis) return;
+    elements.Analysis.textContent = analysis.lab
+      ? 'Талдау 200–900 нм зертхана моделімен жүргізілді (LTE синтетикалық спектрлерде оқытылған). ' +
+        'Бұл сертификатталған химиялық талдау емес.'
+      : 'Талдау 380–780 нм аймағындағы камера моделіне негізделеді. ' +
+        'Модель камера спектрін имитациялайтын синтетикалық деректерде оқытылған.';
 
     const result = document.createElement('ul');
     function add(text) {
@@ -191,10 +204,18 @@
       item.textContent = text;
       result.append(item);
     }
-    const displayNames = entries => entries.map(entry => entry.name).join(', ');
+    const displayNames = entries => entries.map(entry =>
+      entry.name + (analysis.lab ? ' (' + entry.found + '/' + entry.expected + ' сызық)' : '')).join(', ');
+    if (analysis.lab) {
+      const ranges = analysis.ranges.map(([low, high]) => number.format(Math.round(low)) + '–' + number.format(Math.round(high)));
+      add('Өлшенген аралық: ' + ranges.join(', ') + ' нм (200–900 нм-нің ' + Math.round(analysis.coverage * 100) + ' %-ы).');
+    }
     if (analysis.supported.length) add('Сызықтармен қолдау тапқан түрлер: ' + displayNames(analysis.supported) + '.');
     else add('Құрамы белгісіз. Анықтауға жеткілікті дәлел жиналмады.');
     if (analysis.uncertain.length) add('Күмәнді түрлер: ' + displayNames(analysis.uncertain) + '.');
+    if (analysis.lab && analysis.tempK !== null && (analysis.supported.length || analysis.uncertain.length)) {
+      add('Модель бағалаған плазма температурасы ≈ ' + number.format(Math.round(analysis.tempK / 100) * 100) + ' K.');
+    }
     for (const reason of analysis.reasons) {
       if (reasons[reason]) add(reasons[reason]);
     }
