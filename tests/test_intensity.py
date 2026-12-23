@@ -5,8 +5,8 @@ import pytest
 
 from spectra_ai.elements import KB_EV, T_REF
 from spectra_ai.nist import effective_ga, load_database
-from spectra_ai.synth import (N_POINTS, add_partners, boltzmann_strengths, line_strengths, make_spectrum, partner,
-                              random_gaps, self_absorb)
+from spectra_ai.synth import (N_POINTS, T_MAX, T_MIN, add_partners, boltzmann_strengths, element_stages, line_strengths,
+                              make_spectrum, partner, random_gaps, saha_ratio, self_absorb)
 
 
 @pytest.fixture(scope="module")
@@ -136,3 +136,26 @@ def test_wide_dynamic_range_labels_only_species_above_the_noise(db):
     b = make_spectrum(db, species, np.random.default_rng(7), max_species=8, intensity="lte", decades=1.0,
                       noise_floor=0.002)
     assert np.array_equal(a[0], b[0]) and np.array_equal(a[1], b[1])
+
+
+def test_saha_ratio_grows_with_temperature_and_falls_with_electron_density():
+    # Ca, 10 000 K, n_e = 1e17: ион бейтараптан ондаған есе көп (LIBS-та Ca негізінен иондалған)
+    assert 30 < saha_ratio(6.1132, 10_000, 1e17) < 50
+    assert saha_ratio(6.1132, 12_000, 1e17) > saha_ratio(6.1132, 10_000, 1e17)
+    assert np.isclose(saha_ratio(6.1132, 10_000, 1e18), saha_ratio(6.1132, 10_000, 1e17) / 10)
+
+
+def test_saha_mode_couples_the_stages_of_an_element(db):
+    species = ["Ca I", "Ca II", "Fe I", "Fe II", "Na I"]
+    assert element_stages(species) == [[0, 1], [2, 3], [4]]
+    hot_ca = []
+    for i in range(300):
+        _, y, t = make_spectrum(db, species, np.random.default_rng([5, i]), max_species=1, intensity="lte",
+                                saha=True)
+        assert not (y[[0, 1]].any() and y[[2, 3]].any()) and not (y[4] and y[:4].any())  # бір ғана элемент
+        if (y[0] or y[1]) and t * (T_MAX - T_MIN) + T_MIN > 11_000:
+            hot_ca.append(y[1])
+    assert hot_ca and np.mean(hot_ca) == 1.0  # ыстық плазмада Ca II әрқашан көрінеді
+    with pytest.raises(ValueError):
+        make_spectrum(db, species, np.random.default_rng(0), saha=True)  # rel режимі
+

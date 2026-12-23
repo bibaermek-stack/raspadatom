@@ -52,7 +52,7 @@ def save(path, model, species, m, a, n_points, epoch):
                 "n_points": n_points, "num_layers": a.layers, "epoch": epoch,
                 "max_species": 3 if a.domain == "camera" else a.max_species,
                 "intensity": a.intensity, "self_abs": a.self_abs,
-                "gap_prob": a.gap_prob, "pair_prob": a.pair_prob,
+                "gap_prob": a.gap_prob, "pair_prob": a.pair_prob, "saha": a.saha,
                 "decades": a.decades, "noise_floor": a.noise_floor, "response": a.response}, path)
 
 
@@ -123,6 +123,8 @@ def main():
                     help="v5 тәжірибелерінің 8 ион түрін де класс ретінде қосу (лаб. домені; әдепкіде 29 түр)")
     ap.add_argument("--pair-prob", type=float, default=0.0,
                     help="элементтің бейтарап/ион серігін қоспаға қосу ықтималдығы (лаб. домені)")
+    ap.add_argument("--saha", action="store_true",
+                    help="бейтарап пен ион сызықтарының қатынасы Саха теңдеуімен (n_e = 1e16–1e18 см⁻³); --ions керек")
     ap.add_argument("--decades", type=float, default=1.0,
                     help="түрлер қарқындылығының динамикалық диапазоны, дәреже (лаб. домені)")
     ap.add_argument("--noise-floor", type=float, default=0.002,
@@ -144,8 +146,11 @@ def main():
         ap.error("--decades [1, 4], --noise-floor (0, 0.03] ауқымында болуы керек")
     if not 0 <= a.response <= 2:
         ap.error("--response [0, 2] ауқымында болуы керек")
-    if cam and (a.gap_prob or a.pair_prob or a.decades != 1 or a.noise_floor != 0.002 or a.response or a.ions):
-        ap.error("--ions, --gap-prob, --pair-prob, --decades, --noise-floor, --response тек лаб. доменінде")
+    if cam and (a.gap_prob or a.pair_prob or a.decades != 1 or a.noise_floor != 0.002 or a.response or a.ions
+                or a.saha):
+        ap.error("--ions, --saha, --gap-prob, --pair-prob, --decades, --noise-floor, --response тек лаб. доменінде")
+    if a.saha and (not a.ions or a.intensity != "lte" or a.pair_prob):
+        ap.error("--saha --ions --intensity lte-мен, --pair-prob-сыз жұмыс істейді")
     if a.intensity == "rel" and a.self_abs:
         ap.error("--self-abs тек --intensity lte-мен жұмыс істейді")
 
@@ -156,13 +161,14 @@ def main():
     kw = {} if cam else {"max_species": a.max_species, "intensity": a.intensity, "self_abs": a.self_abs,
                          "species": lab_species(db, a.ions)}
     aug = {} if cam else {"gap_prob": a.gap_prob, "pair_prob": a.pair_prob,
-                          "decades": a.decades, "noise_floor": a.noise_floor, "response": a.response}
+                          "decades": a.decades, "noise_floor": a.noise_floor, "response": a.response,
+                          "saha": a.saha}
     train_ds = ds_cls(db, a.train_size, seed=a.seed, **kw, **aug)
     val_ds = ds_cls(db, a.val_size, seed=999, **kw)  # тұрақты валидация (аугментациясыз)
     species = train_ds.species
     print(f"Домен: {a.domain}, түрлер: {len(species)}, нүкте: {n_points}, құрылғы: {device}, "
           f"интенсивтілік: {a.intensity}, self_abs: {a.self_abs:g}, саңылау: {a.gap_prob:g}, серік: {a.pair_prob:g}, "
-          f"диапазон: {a.decades:g}, шу: {a.noise_floor:g}, сезімталдық: {a.response:g}")
+          f"диапазон: {a.decades:g}, шу: {a.noise_floor:g}, сезімталдық: {a.response:g}, Саха: {a.saha}")
 
     tl = train_loader(train_ds, a.batch, a.workers)
     vl = DataLoader(val_ds, 256, num_workers=a.workers)
