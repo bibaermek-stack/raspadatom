@@ -125,6 +125,14 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
   #viewSeg button { flex: 1 1 30%; border: 0; background: var(--panel-2); }
   #viewSeg button[aria-pressed="true"] { background: var(--accent); }
 }
+.fit-card { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.fit-card h3 { margin: 0 0 8px; font-size: 13px; }
+.fit-graph { display: block; width: 100%; height: 220px; border-radius: 6px; }
+.fit-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+.fit-stats .stat { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.fit-instrument { align-items: center; }
+.fit-stark { margin-top: 8px; font-size: 13px; }
+.warn-text { color: var(--bad); }
 .share-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 0 12px 8px; }
 .share-box input { flex: 1 1 220px; min-width: 0; padding: 4px 8px; font: 12px var(--font-mono); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); }
 
@@ -4520,9 +4528,162 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   }
 
   return {
-    segments: segments, sgWeights: sgWeights, savitzkyGolay: savitzkyGolay, snip: snip, analyse: analyse,
+    segments: segments, solve: solve, sgWeights: sgWeights, savitzkyGolay: savitzkyGolay, snip: snip, analyse: analyse,
     strongest: strongest, candidates: candidates, peaksCSV: peaksCSV, spectrumCSV: spectrumCSV
   };
+});
+
+</script>
+<script>
+/* js/peakfit.js */
+/* Жеке шыңды pseudo-Voigt профилі мен сызықтық фонмен аппроксимациялау (Levenberg–Marquardt).
+   f(x) = A·[η·L + (1−η)·G] + b0 + b1·(x − x0), L = 1/(1 + 4u²), G = exp(−4·ln2·u²), u = (x − x0)/w, w — FWHM. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./processing.js'));
+  else { root.SL = root.SL || {}; root.SL.peakfit = factory(root.SL.processing); }
+})(typeof window !== 'undefined' ? window : globalThis, function (W) {
+  'use strict';
+
+  var LN2 = Math.LN2, GAUSS_AREA = Math.sqrt(Math.PI / (4 * Math.LN2));
+
+  function profile(x, x0, w, eta) {
+    var u2 = ((x - x0) / w) * ((x - x0) / w);
+    return eta / (1 + 4 * u2) + (1 - eta) * Math.exp(-4 * LN2 * u2);
+  }
+  // p = [A, x0, w, eta, b0, b1]
+  function value(x, p) { return p[0] * profile(x, p[1], p[2], p[3]) + p[4] + p[5] * (x - p[1]); }
+  function area(A, w, eta) { return A * w * (eta * Math.PI / 2 + (1 - eta) * GAUSS_AREA); }
+
+  function invert(M) {
+    var n = M.length, out = [];
+    for (var c = 0; c < n; c++) {
+      var col = W.solve(M.map(function (r) { return r.slice(); }), M.map(function (_, i) { return i === c ? 1 : 0; }));
+      out.push(col);
+    }
+    return out;
+  }
+
+  // x, y — терезедегі нүктелер; init — {x0, w, A, b0}
+  function fit(x, y, init) {
+    var n = x.length, i, j, k;
+    if (n < 7) throw new Error('Аппроксимацияға нүктелер жеткіліксіз.');
+    var shift = init.x0, step = (x[n - 1] - x[0]) / (n - 1), span = x[n - 1] - x[0];
+    var t = x.map(function (v) { return v - shift; });
+    var lo = Math.min.apply(null, y), hi = Math.max.apply(null, y), scale = hi - lo || 1;
+    var d = y.map(function (v) { return (v - lo) / scale; });
+    var bounds = [[0, 10], [t[0], t[n - 1]], [step / 2, span], [0, 1], [-10, 10], [-10 / span, 10 / span]];
+    function clamp(p) { return p.map(function (v, i) { return Math.min(bounds[i][1], Math.max(bounds[i][0], v)); }); }
+    function residuals(p) { return t.map(function (v, i) { return value(v, p) - d[i]; }); }
+    function sumSquares(r) { return r.reduce(function (s, v) { return s + v * v; }, 0); }
+    function jacobian(p) {
+      return t.map(function (v) {
+        return p.map(function (_, k) {
+          var h = 1e-6 * Math.max(1e-3, Math.abs(p[k])), a = p.slice(), b = p.slice();
+          a[k] += h; b[k] -= h;
+          return (value(v, a) - value(v, b)) / (2 * h);
+        });
+      });
+    }
+    function normal(J, r) {
+      var H = [], g = [];
+      for (j = 0; j < 6; j++) {
+        H.push(new Array(6).fill(0)); g.push(0);
+        for (i = 0; i < n; i++) g[j] += J[i][j] * r[i];
+        for (k = 0; k < 6; k++) for (i = 0; i < n; i++) H[j][k] += J[i][j] * J[i][k];
+      }
+      return { H: H, g: g };
+    }
+
+    var p = clamp([init.A / scale, 0, init.w, 0.5, (init.b0 - lo) / scale, 0]);
+    var r = residuals(p), cost = sumSquares(r), lambda = 1e-3;
+    for (var iter = 0; iter < 200 && lambda < 1e9; iter++) {
+      var N = normal(jacobian(p), r);
+      var A = N.H.map(function (row, a) {
+        return row.map(function (v, b) { return a === b ? v + lambda * (v || 1) + 1e-12 : v; });
+      });
+      var delta = W.solve(A, N.g.map(function (v) { return -v; }));
+      var next = clamp(p.map(function (v, a) { return v + (Number.isFinite(delta[a]) ? delta[a] : 0); }));
+      var nr = residuals(next), nc = sumSquares(nr);
+      if (nc < cost) {
+        var gain = cost - nc;
+        p = next; r = nr; cost = nc; lambda /= 10;
+        if (gain < 1e-14 + 1e-10 * cost) break;
+      } else lambda *= 10;
+    }
+
+    var mean = d.reduce(function (s, v) { return s + v; }, 0) / n;
+    var total = d.reduce(function (s, v) { return s + (v - mean) * (v - mean); }, 0);
+    var se = { x0: null, w: null };
+    try {
+      var cov = invert(normal(jacobian(p), r).H), s2 = cost / (n - 6);
+      if (cov[1][1] > 0) se.x0 = Math.sqrt(s2 * cov[1][1]);
+      if (cov[2][2] > 0) se.w = Math.sqrt(s2 * cov[2][2]);
+    } catch (e) { /* вырожденный матрица: қателік көрсетілмейді */ }
+
+    var params = [p[0] * scale, p[1] + shift, p[2], p[3], p[4] * scale + lo, p[5] * scale];
+    return {
+      A: params[0], x0: params[1], w: params[2], eta: params[3], b0: params[4], b1: params[5],
+      area: area(params[0], params[2], params[3]), r2: total > 0 ? 1 - cost / total : 0, se: se,
+      at: function (v) { return value(v, params); },
+      baseline: function (v) { return params[4] + params[5] * (v - params[1]); }
+    };
+  }
+
+  // шыңның айналасындағы терезе: ±3·FWHM, бірақ көрші шыңдардың орта нүктесінен аспайды (кемінде ±FWHM)
+  function windowOf(wl, peak, peaks) {
+    var n = wl.length, i = peak.index, step = (wl[Math.min(n - 1, i + 1)] - wl[Math.max(0, i - 1)]) / 2;
+    var half = Math.max(3 * peak.fwhm, 6 * step), min = Math.max(peak.fwhm, 4 * step);
+    var from = peak.wl - half, to = peak.wl + half;
+    (peaks || []).forEach(function (q) {
+      if (q === peak) return;
+      var mid = (q.wl + peak.wl) / 2;
+      if (q.wl < peak.wl) from = Math.max(from, Math.min(mid, peak.wl - min));
+      else to = Math.min(to, Math.max(mid, peak.wl + min));
+    });
+    var a = i, b = i;
+    while (a > 0 && wl[a - 1] >= from && wl[a] - wl[a - 1] < 2) a--;
+    while (b < n - 1 && wl[b + 1] <= to && wl[b + 1] - wl[b] < 2) b++;
+    return [a, b];
+  }
+
+  // бір шыңды шикі деректе аппроксимациялау
+  function fitPeak(wl, y, peak, peaks) {
+    var win = windowOf(wl, peak, peaks), x = wl.slice(win[0], win[1] + 1), v = y.slice(win[0], win[1] + 1);
+    var base = Math.min.apply(null, v);
+    var result = fit(x, v, { x0: peak.wl, w: peak.fwhm || (x[x.length - 1] - x[0]) / 6, A: y[peak.index] - base, b0: base });
+    result.x = x;
+    result.y = v;
+    return result;
+  }
+
+  // Voigt енінен Гаусс (аспап) үлесін шегеріп, Лоренц енін табу: w ≈ 0,5346·wL + √(0,2166·wL² + wG²)
+  // (Olivero, Longbothum, JQSRT 17 (1977) 233; қателігі ≈ 0,02 %)
+  function lorentzWidth(w, wG) {
+    if (!(wG > 0)) return w;
+    if (wG >= w) return 0;
+    var a = 0.5346 * 0.5346 - 0.2166, b = -2 * 0.5346 * w, c = w * w - wG * wG;
+    return (-b - Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+  }
+
+  // Hα (656,3 нм) Штарк ені → электрон тығыздығы, см⁻³:
+  // FWHM = 1,098 нм × (n_e / 10²³ м⁻³)^0,67965. Gigosos, González, Cardeñoso, Spectrochim. Acta B 58 (2003) 1489
+  // (бастапқы жұмыста жартылай аудан бойынша ені, FWHA); FWHM түрінде: Burger, Hermann, SAB 122 (2016) 118;
+  // Manelski т.б., Spectrochim. Acta B (2024), SuperCam LIBS.
+  var HALPHA = 656.28, NE_RANGE = [1e16, 1e19];
+  function electronDensity(width) { return width > 0 ? 1e17 * Math.pow(width / 1.098, 1 / 0.67965) : 0; }
+  function isHalpha(x0) { return Math.abs(x0 - HALPHA) <= 1.5; }
+
+  // instrument — аспаптың Гаусс ені (FWHM, нм). Нәтиже: {width, ne, warnings: кілттер}
+  function stark(result, instrument) {
+    var width = lorentzWidth(result.w, instrument), ne = electronDensity(width), warnings = [];
+    if (!(instrument > 0)) warnings.push('no-instrument');
+    else if (width < 0.5 * instrument) warnings.push('below-instrument');
+    if (ne && (ne < NE_RANGE[0] || ne > NE_RANGE[1])) warnings.push('out-of-range');
+    if (result.r2 < 0.95) warnings.push('poor-fit');
+    return { width: width, ne: ne, warnings: warnings };
+  }
+
+  return { electronDensity: electronDensity, isHalpha: isHalpha, stark: stark, profile: profile, value: value, area: area, fit: fit, windowOf: windowOf, fitPeak: fitPeak, lorentzWidth: lorentzWidth };
 });
 
 </script>
@@ -4564,7 +4725,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     }
 
     var table = el('table', undefined, 'lines'), thead = el('thead'), tr = el('tr'), tbody = el('tbody');
-    ['№', 'λ, нм', 'Биіктігі', 'Ені, нм', 'NIST үміткерлері (Δ = өлшенген − NIST)'].forEach(function (h) { tr.append(el('th', h)); });
+    ['№', 'λ, нм', 'Биіктігі', 'Ені, нм', 'NIST үміткерлері (Δ = өлшенген − NIST)', ''].forEach(function (h) { tr.append(el('th', h)); });
     thead.append(tr);
     data.rows.forEach(function (row, k) {
       var line = el('tr'), p = row.peak, cell = el('td', undefined, 'peak-cands');
@@ -4576,7 +4737,11 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
         chip.title = c.sp.kk + ': зертханада ашу';
         cell.append(chip);
       });
-      line.append(cell);
+      var fit = el('td');
+      var fitButton = button('Аппрокс.', function () { data.onFit(k); }, 'btn small ghost');
+      fitButton.title = 'Шыңды pseudo-Voigt профилімен аппроксимациялау';
+      fit.append(fitButton);
+      line.append(cell, fit);
       tbody.append(line);
     });
     table.append(thead, tbody);
@@ -4586,7 +4751,98 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     return box;
   }
 
-  SL.peaksView = { render: render };
+  var WARNINGS = {
+    'no-instrument': 'Аспап ені берілмеген, сондықтан n_e асыра бағаланады.',
+    'below-instrument': 'Штарк үлесі аспап енінен әлдеқайда кіші, баға сенімсіз.',
+    'out-of-range': 'Мән қолдану аралығынан (10¹⁶–10¹⁹ см⁻³) тыс.',
+    'poor-fit': 'Аппроксимация нашар (R² < 0,95): шың басқасымен қабаттасқан болуы мүмкін.'
+  };
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function sci(v) {
+    var e = Math.floor(Math.log10(v));
+    return (v / Math.pow(10, e)).toFixed(2) + ' × 10' + String(e).replace(/[0-9]/g, function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]; });
+  }
+  function stat(k, v, error) {
+    var box = el('div', undefined, 'stat'), value = el('div', v, 'v');
+    if (error) value.append(el('small', '± ' + error.toFixed(3)));
+    box.append(el('div', k, 'k'), value);
+    return box;
+  }
+
+  function drawFit(canvas, fit) {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = css('--graph-bg'); ctx.fillRect(0, 0, w, h);
+    var x0 = fit.x[0], x1 = fit.x[fit.x.length - 1], lo = Infinity, hi = -Infinity;
+    fit.x.forEach(function (v, i) {
+      lo = Math.min(lo, fit.y[i], fit.baseline(v));
+      hi = Math.max(hi, fit.y[i], fit.at(v));
+    });
+    var L = 8, R = 8, T = 8, B = 20, pw = w - L - R, ph = h - T - B;
+    function X(v) { return L + (v - x0) / (x1 - x0) * pw; }
+    function Y(v) { return T + ph - (v - lo) / (hi - lo || 1) * ph; }
+    ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = css('--graph-axis'); ctx.strokeStyle = css('--graph-grid');
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    var span = (x1 - x0) / Math.max(2, Math.floor(pw / 64)), mag = Math.pow(10, Math.floor(Math.log10(span)));
+    var step = mag * [1, 2, 5, 10].filter(function (m) { return m * mag >= span; })[0], digits = Math.max(0, -Math.floor(Math.log10(step)));
+    for (var i = Math.ceil(x0 / step); i * step <= x1 + 1e-9; i++) {
+      ctx.beginPath(); ctx.moveTo(X(i * step), T); ctx.lineTo(X(i * step), T + ph); ctx.stroke();
+      ctx.fillText((i * step).toFixed(digits), X(i * step), T + ph + 5);
+    }
+    function curve(f) {
+      ctx.beginPath();
+      for (var j = 0; j <= pw; j++) {
+        var v = x0 + j / pw * (x1 - x0);
+        if (j) ctx.lineTo(L + j, Y(f(v))); else ctx.moveTo(L, Y(f(v)));
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = css('--graph-axis'); ctx.setLineDash([3, 3]); ctx.lineWidth = 1; curve(fit.baseline);
+    ctx.setLineDash([]); ctx.strokeStyle = css('--accent'); ctx.lineWidth = 1.8; curve(fit.at);
+    ctx.fillStyle = css('--graph-curve');
+    fit.x.forEach(function (v, i) { ctx.beginPath(); ctx.arc(X(v), Y(fit.y[i]), 1.8, 0, 2 * Math.PI); ctx.fill(); });
+  }
+
+  // data: {index, fit, stark (null — Hα емес), instrument, onInstrument(value)}. Қайтарады: {node, draw}
+  function renderFit(data) {
+    var fit = data.fit, node = el('div', undefined, 'fit-card');
+    node.append(el('h3', 'Шың №' + (data.index + 1) + ': pseudo-Voigt + сызықтық фон (шикі дерек)'));
+    var canvas = el('canvas', undefined, 'fit-graph');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Шың нүктелері мен аппроксимация қисығы');
+    var stats = el('div', undefined, 'fit-stats');
+    stats.append(stat('Орталық, нм', fit.x0.toFixed(3), fit.se.x0), stat('FWHM, нм', fit.w.toFixed(3), fit.se.w),
+      stat('Лоренц үлесі η', fit.eta.toFixed(2)), stat('Биіктігі', fit.A.toPrecision(4)),
+      stat('Ауданы', fit.area.toPrecision(4)), stat('R²', fit.r2.toFixed(4)));
+    node.append(canvas, stats);
+
+    var row = el('div', undefined, 'row fit-instrument');
+    var label = el('label', 'Аспап ені (FWHM), нм ', 'hint');
+    var input = el('input', undefined, 'num-in');
+    input.type = 'number'; input.min = '0'; input.step = '0.01'; input.value = data.instrument > 0 ? data.instrument : '';
+    input.addEventListener('change', function () { data.onInstrument(Number(input.value) || 0); });
+    label.append(input);
+    row.append(label, button('Осы енді аспап ені ету', function () { data.onInstrument(Math.round(fit.w * 1000) / 1000); }));
+    node.append(row);
+
+    if (data.stark) {
+      var s = data.stark, box = el('div', undefined, 'fit-stark');
+      box.append(el('p', 'Электрон тығыздығы (Hα Штарк кеңеюі): Лоренц ені ' + s.width.toFixed(3) + ' нм → n_e ≈ ' +
+        (s.ne ? sci(s.ne) + ' см⁻³' : '—')));
+      s.warnings.forEach(function (w) { box.append(el('p', WARNINGS[w], 'hint warn-text')); });
+      box.append(el('p', 'n_e = 10¹⁷·(w/1,098 нм)^1,4713 (Gigosos т.б., 2003; бастапқы жұмыста ені жартылай аудан бойынша берілген). Аспап ені Гаусс деп шегеріледі (Olivero–Longbothum). Өзіндік жұтылу енді үлкейтеді; Допплер ені (10 000 K үшін ≈ 0,05 нм) шегерілмейді.', 'hint'));
+      node.append(box);
+    } else {
+      node.append(el('p', 'Электрон тығыздығы тек Hα (656,3 нм) шыңынан есептеледі. Аспап енін тар сызықтан (мысалы, Hg шамының 546,07 нм сызығы) алыңыз.', 'hint'));
+    }
+    return { node: node, draw: function () { drawFit(canvas, fit); } };
+  }
+
+  SL.peaksView = { render: render, renderFit: renderFit };
 })();
 
 </script>
@@ -4625,6 +4881,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   let importRequest = 0;
   const processed = new WeakMap();
   const SHOWN_PEAKS = 30;
+  const INSTRUMENT_KEY = 'spectra-instrument-fwhm';
+  let fitCard = null;
 
   function options() {
     const width = Number(elements.BaselineNm.value);
@@ -4920,8 +5178,41 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     return name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'spectrum';
   }
 
+  function instrumentWidth() {
+    try { return Number(localStorage.getItem(INSTRUMENT_KEY)) || 0; } catch (error) { return 0; }
+  }
+
+  function showFit(rows, k) {
+    const snapshot = active;
+    const peaks = process(snapshot).peaks;
+    let fit;
+    try {
+      fit = SL.peakfit.fitPeak(snapshot.wavelengths, snapshot.intensity, rows[k].peak, peaks);
+    } catch (error) {
+      status(error.message, true);
+      return;
+    }
+    const instrument = instrumentWidth();
+    const view = SL.peaksView.renderFit({
+      index: k,
+      fit,
+      instrument,
+      stark: SL.peakfit.isHalpha(fit.x0) ? SL.peakfit.stark(fit, instrument) : null,
+      onInstrument(value) {
+        try { localStorage.setItem(INSTRUMENT_KEY, String(value)); } catch (error) { /* сақталмаса, тек осы бетте */ }
+        showFit(rows, k);
+      }
+    });
+    if (fitCard) fitCard.node.remove();
+    fitCard = view;
+    elements.Peaks.append(view.node);
+    view.draw();
+    view.node.scrollIntoView({ block: 'nearest' });
+  }
+
   function renderPeaks() {
     elements.Peaks.replaceChildren();
+    fitCard = null;
     if (!active) return;
     const result = process(active);
     const tol = Number(elements.PeakTol.value);
@@ -4935,7 +5226,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       onPeaksCSV: () => saveText(SL.processing.peaksCSV(rows), fileName(snapshot.name) + '_peaks.csv'),
       onSpectrumCSV: () => saveText(SL.processing.spectrumCSV(snapshot.wavelengths, snapshot.intensity, result.signal, result.baseline),
         fileName(snapshot.name) + '_processed.csv'),
-      onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i })
+      onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i }),
+      onFit: k => showFit(rows, k)
     }));
   }
 
@@ -5000,13 +5292,14 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       status('CSV файлы ашылды.');
     });
   });
-  window.addEventListener('resize', draw);
+  window.addEventListener('resize', () => { draw(); if (fitCard) fitCard.draw(); });
   window.addEventListener('storage', () => attempt(() => {
     refreshHistory();
     updateButtons();
     draw();
   }));
-  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(() => { draw(); if (fitCard) fitCard.draw(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   SL.measurementPanel = {
     capture(input) {

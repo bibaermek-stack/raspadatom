@@ -31,6 +31,8 @@
   let importRequest = 0;
   const processed = new WeakMap();
   const SHOWN_PEAKS = 30;
+  const INSTRUMENT_KEY = 'spectra-instrument-fwhm';
+  let fitCard = null;
 
   function options() {
     const width = Number(elements.BaselineNm.value);
@@ -326,8 +328,41 @@
     return name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'spectrum';
   }
 
+  function instrumentWidth() {
+    try { return Number(localStorage.getItem(INSTRUMENT_KEY)) || 0; } catch (error) { return 0; }
+  }
+
+  function showFit(rows, k) {
+    const snapshot = active;
+    const peaks = process(snapshot).peaks;
+    let fit;
+    try {
+      fit = SL.peakfit.fitPeak(snapshot.wavelengths, snapshot.intensity, rows[k].peak, peaks);
+    } catch (error) {
+      status(error.message, true);
+      return;
+    }
+    const instrument = instrumentWidth();
+    const view = SL.peaksView.renderFit({
+      index: k,
+      fit,
+      instrument,
+      stark: SL.peakfit.isHalpha(fit.x0) ? SL.peakfit.stark(fit, instrument) : null,
+      onInstrument(value) {
+        try { localStorage.setItem(INSTRUMENT_KEY, String(value)); } catch (error) { /* сақталмаса, тек осы бетте */ }
+        showFit(rows, k);
+      }
+    });
+    if (fitCard) fitCard.node.remove();
+    fitCard = view;
+    elements.Peaks.append(view.node);
+    view.draw();
+    view.node.scrollIntoView({ block: 'nearest' });
+  }
+
   function renderPeaks() {
     elements.Peaks.replaceChildren();
+    fitCard = null;
     if (!active) return;
     const result = process(active);
     const tol = Number(elements.PeakTol.value);
@@ -341,7 +376,8 @@
       onPeaksCSV: () => saveText(SL.processing.peaksCSV(rows), fileName(snapshot.name) + '_peaks.csv'),
       onSpectrumCSV: () => saveText(SL.processing.spectrumCSV(snapshot.wavelengths, snapshot.intensity, result.signal, result.baseline),
         fileName(snapshot.name) + '_processed.csv'),
-      onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i })
+      onOpen: candidate => SL.lab.open([{ name: candidate.sp.name, conc: 1 }], { name: candidate.sp.name, i: candidate.i }),
+      onFit: k => showFit(rows, k)
     }));
   }
 
@@ -406,13 +442,14 @@
       status('CSV файлы ашылды.');
     });
   });
-  window.addEventListener('resize', draw);
+  window.addEventListener('resize', () => { draw(); if (fitCard) fitCard.draw(); });
   window.addEventListener('storage', () => attempt(() => {
     refreshHistory();
     updateButtons();
     draw();
   }));
-  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(() => { draw(); if (fitCard) fitCard.draw(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   SL.measurementPanel = {
     capture(input) {

@@ -225,7 +225,7 @@
   }
 
   return {
-    segments: segments, sgWeights: sgWeights, savitzkyGolay: savitzkyGolay, snip: snip, analyse: analyse,
+    segments: segments, solve: solve, sgWeights: sgWeights, savitzkyGolay: savitzkyGolay, snip: snip, analyse: analyse,
     strongest: strongest, candidates: candidates, peaksCSV: peaksCSV, spectrumCSV: spectrumCSV
   };
 });

@@ -180,6 +180,8 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       const peakCsv = page.waitForEvent('download');
       await page.click('#measurementPeaks button:has-text("Шыңдар CSV")');
       assert.match(fs.readFileSync(await (await peakCsv).path(), 'utf8'), /^peak_nm,rel_height/);
+      await page.locator('#measurementPeaks tbody tr:has-text("Ca II 393.37") button:has-text("Аппрокс.")').click();
+      assert.match(await page.textContent('#measurementPeaks .fit-card'), /FWHM, нм.*R².*тек Hα/);
       await page.click('#measurementPeaks .chip:has-text("Ca II 393.37")');
       await page.waitForTimeout(250);
       assert.equal(await page.evaluate(() => window.__SL.state.sel.map(s => s.name).join()), 'Ca II');
