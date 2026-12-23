@@ -21,7 +21,7 @@
   var species = D.species, byName = {};
   species.forEach(function (s, k) {
     s.k = k; byName[s.name] = s;
-    var st = P.boltzmannStrengths(s, 8000), best = -1, bi = -1;
+    var st = P.lteStrengths(s, 8000), best = -1, bi = -1;
     for (var i = 0; i < st.length; i++) if (s.wl[i] >= 400 && s.wl[i] <= 700 && st[i] > best) { best = st[i]; bi = i; }
     s.color = bi >= 0 ? P.wlColor(s.wl[bi]) : [0.66, 0.52, 1];
   });
@@ -56,7 +56,7 @@
   function refSel() { return state.sel.map(function (s) { return { sp: byName[s.name], conc: s.conc }; }); }
   function noiseOpts(par) { return { read: par.noise, shot: par.noise * 0.7, baseline: 0.0005 + par.noise * 0.5 }; }
   function normStrengths(sels, T) {
-    var fn = state.mode === 'emission' ? P.boltzmannStrengths : P.absorptionStrengths;
+    var fn = state.mode === 'emission' ? P.lteStrengths : P.absorptionStrengths;
     return sels.map(function (s) {
       var st = fn(s.sp, T), m = maxOf(st);
       for (var i = 0; i < st.length; i++) st[i] = st[i] / m * s.conc;
@@ -634,8 +634,8 @@
   // ================= іске қосу =================
   function init() {
     $('#nSpecies').textContent = species.length;
-    $('#footer').innerHTML = 'Деректер: NIST Atomic Spectra Database (толқын ұзындығы ауада, деңгей энергиялары мен салыстырмалы интенсивтілік). ' +
-      'Сәулелену интенсивтілігі I ∝ Rel·exp(−E<sub>k</sub>/kT) (T<sub>ref</sub> = 10 000 K), профиль — pseudo-Voigt; жұтылу күші S ∝ Rel·λ³·exp(E<sub>k</sub>/kT<sub>ref</sub>)·exp(−E<sub>i</sub>/kT) NIST-тегі Rel шамасынан бағаланған. ' +
+    $('#footer').innerHTML = 'Деректер: NIST Atomic Spectra Database (толқын ұзындығы ауада, деңгей энергиялары, A<sub>ki</sub> мен салыстырмалы интенсивтілік). ' +
+      'Сәулелену интенсивтілігі I ∝ g<sub>k</sub>A<sub>ki</sub>/λ·exp(−E<sub>k</sub>/kT) (LTE, оптикалық жұқа плазма), профиль — pseudo-Voigt; жұтылу күші S ∝ g<sub>k</sub>A<sub>ki</sub>λ²·exp(−E<sub>i</sub>/kT). A<sub>ki</sub> берілмеген сызықтарда g<sub>k</sub>A<sub>ki</sub> NIST Rel шамасынан бағаланған. ' +
       'Атомдағы орбита радиусы схемалық (r ∝ n<sub>eff</sub>); сутегі үшін Бор моделі. Модель: ' + M.layers + ' қабатты Transformer, ' + (M.tensors.reduce(function (a, t) { return a + t.shape.reduce(function (x, y) { return x * y; }, 1); }, 0)).toLocaleString('ru-RU') + ' параметр.';
     var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     atom = new SL.atomscene.AtomScene($('#atomCanvas'));

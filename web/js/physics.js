@@ -36,17 +36,24 @@
   }
 
   // ---------- сызық профилі мен интенсивтілік ----------
+  // Зертхана (lines.js, model.js): LTE, I ∝ g_k·A_ki/λ·exp(−E_k/kT); sp.ga — A_ki жоқ сызықтарға бағалауымен (nist.effective_ga).
+  function lteStrengths(sp, T) {
+    var f = 1 / (KB * T), out = new Float64Array(sp.wl.length);
+    for (var i = 0; i < out.length; i++) out[i] = sp.ga[i] / sp.wl[i] * Math.exp(-sp.ek[i] * f);
+    return out;
+  }
+  // Камера доменінің физикасы (synth_cam.py осымен оқытылған): NIST Rel шамасы бойынша.
   function boltzmannStrengths(sp, T) {
     var f = 1 / (KB * T) - 1 / (KB * T_REF), out = new Float64Array(sp.wl.length);
     for (var i = 0; i < out.length; i++) out[i] = sp.rel[i] * Math.exp(-sp.ek[i] * f);
     return out;
   }
-  // Жұтылу: S ∝ Rel·λ³·exp(Ek/kT_ref)·exp(−Ei/kT)  (g_k·A_ki ∝ Rel·λ·e^{Ek/kT_ref}, f_ik ∝ g_k A_ki λ², төменгі деңгей Больцман)
+  // Жұтылу: S ∝ g_k·A_ki·λ²·exp(−E_i/kT)  (f_ik ∝ g_k A_ki λ²/g_i, төменгі деңгей Больцман)
   function absorptionStrengths(sp, T) {
     var out = new Float64Array(sp.wl.length);
     for (var i = 0; i < out.length; i++) {
       var w = sp.wl[i] / 500;
-      out[i] = sp.rel[i] * w * w * w * Math.exp(sp.ek[i] / (KB * T_REF)) * Math.exp(-sp.ei[i] / (KB * T));
+      out[i] = sp.ga[i] * w * w * Math.exp(-sp.ei[i] / (KB * T));
     }
     return out;
   }
@@ -85,7 +92,7 @@
   function emissionClean(sel, T, fwhmNm, eta, shiftNm) {
     var delta = new Float64Array(N), strengths = [], gmax = 0;
     sel.forEach(function (s) {
-      var st = boltzmannStrengths(s.sp, T), m = maxOf(st);
+      var st = lteStrengths(s.sp, T), m = maxOf(st);
       for (var i = 0; i < st.length; i++) st[i] = st[i] / m * s.conc;
       strengths.push(st); gmax = Math.max(gmax, maxOf(st));
       addLines(delta, s.sp.wl, st, shiftNm);
@@ -253,7 +260,7 @@
   return {
     LO: LO, HI: HI, N: N, DX: DX, KB: KB, T_REF: T_REF, T_MIN: T_MIN, T_MAX: T_MAX, HC: HC, RY: RY,
     mulberry32: mulberry32, gaussSource: gaussSource,
-    boltzmannStrengths: boltzmannStrengths, absorptionStrengths: absorptionStrengths,
+    lteStrengths: lteStrengths, boltzmannStrengths: boltzmannStrengths, absorptionStrengths: absorptionStrengths,
     pseudoVoigtKernel: pseudoVoigtKernel, addLines: addLines, convolveSame: convolveSame,
     emissionClean: emissionClean, addNoise: addNoise,
     planck: planck, continuum: continuum, absorptionTransmission: absorptionTransmission,

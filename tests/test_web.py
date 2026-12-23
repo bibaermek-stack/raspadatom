@@ -11,8 +11,7 @@ import torch
 
 from spectra_ai.model import SpectralAttentionNet
 from spectra_ai.nist import load_database
-from spectra_ai.synth import (N_POINTS, boltzmann_strengths, make_spectrum, pseudo_voigt_kernel,
-                              render_lines)
+from spectra_ai.synth import N_POINTS, lte_strengths, make_spectrum, pseudo_voigt_kernel, render_lines
 
 ROOT = Path(__file__).resolve().parent.parent
 CKPT = Path(os.environ.get("SPECTRA_CKPT", ROOT / "checkpoints" / "spectral_net.pt"))
@@ -26,9 +25,12 @@ def clean_reference(db, names, conc, T, fwhm_nm, eta, shift):
     delta = np.zeros(N_POINTS)
     for n, c in zip(names, conc):
         ln = db[n]
-        # web/data/lines.js-те толқын ұзындығы 4, энергия 5 таңбаға дөңгелектелген
-        st = boltzmann_strengths(ln.rel.values, np.array([round(float(x), 5) for x in ln.ek_ev]), T)
-        delta += render_lines(np.array([round(float(x), 4) for x in ln.wl_nm]), st / st.max() * c, shift)
+        # web/data/lines.js-те толқын ұзындығы 4, энергия 5 ондық таңбаға, g·A 6 мәнді таңбаға дөңгелектелген
+        wl = np.array([round(float(x), 4) for x in ln.wl_nm])
+        ek = np.array([round(float(x), 5) for x in ln.ek_ev])
+        ga = np.array([float(f"{x:.6g}") for x in ln.ga])
+        st = lte_strengths(ga, wl, ek, T)
+        delta += render_lines(wl, st / st.max() * c, shift)
     sig = np.convolve(delta, pseudo_voigt_kernel(fwhm_nm / DX, eta), mode="same")
     return sig / (sig.max() + 1e-12)
 

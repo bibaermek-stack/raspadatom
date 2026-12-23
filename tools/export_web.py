@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 
 from spectra_ai.elements import SPECIES_INFO  # noqa: E402
 from spectra_ai.model import SpectralAttentionNet  # noqa: E402
+from spectra_ai.nist import effective_ga  # noqa: E402
 from spectra_ai.synth import HI_NM, LO_NM, N_POINTS, T_MAX, T_MIN  # noqa: E402
 
 BN_EPS = 1e-5
@@ -33,6 +34,7 @@ def export_lines(csv: Path, out: Path, species_order: list[str]) -> None:
     species = []
     for name in species_order:
         g = db[db.species == name].sort_values("wl_nm").reset_index(drop=True)
+        g = g.assign(ga=effective_ga(g))
         sym, kk, z, charge, ion = SPECIES_INFO[name]
         levels: dict[str, int] = {}
 
@@ -51,6 +53,7 @@ def export_lines(csv: Path, out: Path, species_order: list[str]) -> None:
             "aki": [None if pd.isna(x) else float(x) for x in g.aki],
             "gi": [int(x) for x in g.gi],
             "gk": [int(x) for x in g.gk],
+            "ga": [float(f"{x:.6g}") for x in g.ga],
             "lo": lo, "up": up,
         })
     data = {"grid": {"lo": LO_NM, "hi": HI_NM, "n": N_POINTS}, "tRange": [T_MIN, T_MAX],
@@ -105,6 +108,7 @@ def export_model(ckpt_path: Path, out: Path, global_name: str = "SL_MODEL", extr
         "species": species, "tRange": [T_MIN, T_MAX], "nPoints": ck.get("n_points", N_POINTS),
         "dModel": 64, "heads": 4, "layers": len(model.attention.layers), "domain": ck.get("domain", "full"),
         "ln_eps": 1e-5, "metrics": ck.get("metrics", {}), "maxSpecies": ck.get("max_species", 3),   # валидация осы қоспа таралымында
+        "intensity": ck.get("intensity", "rel"),   # модель оқытылған сызық физикасы
         "tensors": manifest, "weights": base64.b64encode(b"".join(blobs)).decode("ascii"),
     }
     meta.update(extra or {})
