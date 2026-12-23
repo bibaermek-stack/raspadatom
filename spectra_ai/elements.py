@@ -38,6 +38,8 @@ SPECIES_INFO = {
 }
 
 HC_EV_NM = 1239.84198  # h·c, эВ·нм
+KB_EV = 8.617333262e-5  # эВ/К
+T_REF = 10_000.0        # NIST "Rel." шамасына сәйкес келетін шартты температура
 
 
 def ionization_ev(species: str) -> float:

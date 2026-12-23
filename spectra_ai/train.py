@@ -4,6 +4,9 @@
   python -m spectra_ai.train --domain camera --epochs 30 --out checkpoints/camera_net.pt   # камера домені
   python -m spectra_ai.train --domain camera --epochs 8 --lr 1e-3 --init checkpoints/camera_net.pt   # жаңа домен/класқа дейін оқыту
   python -m spectra_ai.train --epochs 20 --max-species 8 --seed 2 --init checkpoints/spectral_net.pt   # көп элементті қоспалар (k ≤ 8)
+
+Лаб. доменінде сызық интенсивтілігі әдепкіде LTE (g·A) бойынша; `--intensity rel` — бұрынғы NIST Rel (v1–v3).
+Камера генераторы әзірге тек `rel`.
 """
 from __future__ import annotations
 
@@ -47,13 +50,20 @@ def save(path, model, species, m, a, n_points, epoch):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "species": species, "metrics": m, "domain": a.domain,
                 "n_points": n_points, "num_layers": a.layers, "epoch": epoch,
-                "max_species": 3 if a.domain == "camera" else a.max_species}, path)
+                "max_species": 3 if a.domain == "camera" else a.max_species,
+                "intensity": a.intensity, "self_abs": a.self_abs}, path)
 
 
 def unpack(batch):
     x, y, t, *rest = batch
     mask = rest[0] if rest else torch.ones_like(t)
     return x, y, t, mask
+
+
+def train_loader(ds, batch, workers):
+    """Оқыту загрузчигі. `persistent_workers` әдейі қосылмаған: тұрақты жұмысшылар датасеттің бастапқы
+    көшірмесін ұстайды да, `set_epoch()` оларға жетпейді, әр эпохада бірдей спектрлер қайталанады."""
+    return DataLoader(ds, batch, shuffle=True, num_workers=workers)
 
 
 @torch.no_grad()
@@ -101,24 +111,34 @@ def main():
     ap.add_argument("--init", default=None, help="бастапқы чекпойнт (fine-tune)")
     ap.add_argument("--max-species", type=int, default=3,
                     help="қоспадағы түрдің ең көп саны (лаб. домені). Нақты LIBS үлгілері көп элементті: 8 беріңіз")
+    ap.add_argument("--intensity", choices=["lte", "rel"], default=None,
+                    help="сызық интенсивтілігі: lab-та әдепкі lte, камерада тек rel")
+    ap.add_argument("--self-abs", type=float, default=0.0,
+                    help="өзіндік жұтылудың ең үлкен оптикалық тереңдігі (0 — өшірулі; lte ғана)")
     ap.add_argument("--seed", type=int, default=1,
                     help="оқыту деректерінің тұқымы (fine-tune кезінде басқасын беріңіз, валидация әрқашан 999)")
     a = ap.parse_args()
     cam = a.domain == "camera"
     if cam and a.max_species != 3:
         ap.error("--max-species камера доменінде жұмыс істемейді: оның генераторы 1–3 түрге арналған")
+    a.intensity = a.intensity or ("rel" if cam else "lte")
+    if cam and (a.intensity != "rel" or a.self_abs):
+        ap.error("камера генераторы әзірге тек --intensity rel, --self-abs 0")
+    if a.intensity == "rel" and a.self_abs:
+        ap.error("--self-abs тек --intensity lte-мен жұмыс істейді")
 
     torch.manual_seed(0)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     db = load_database(a.data)
     ds_cls, n_points, t_weight = (CameraSpectra, CAM_N, 2.0) if cam else (SyntheticSpectra, N_POINTS, 5.0)
-    kw = {} if cam else {"max_species": a.max_species}
+    kw = {} if cam else {"max_species": a.max_species, "intensity": a.intensity, "self_abs": a.self_abs}
     train_ds = ds_cls(db, a.train_size, seed=a.seed, **kw)
     val_ds = ds_cls(db, a.val_size, seed=999, **kw)  # тұрақты валидация
     species = train_ds.species
-    print(f"Домен: {a.domain}, түрлер: {len(species)}, нүкте: {n_points}, құрылғы: {device}")
+    print(f"Домен: {a.domain}, түрлер: {len(species)}, нүкте: {n_points}, құрылғы: {device}, "
+          f"интенсивтілік: {a.intensity}, self_abs: {a.self_abs:g}")
 
-    tl = DataLoader(train_ds, a.batch, shuffle=True, num_workers=a.workers, persistent_workers=a.workers > 0)
+    tl = train_loader(train_ds, a.batch, a.workers)
     vl = DataLoader(val_ds, 256, num_workers=a.workers)
     model = SpectralAttentionNet(len(species), n_points=n_points, num_layers=a.layers).to(device)
     if a.init:

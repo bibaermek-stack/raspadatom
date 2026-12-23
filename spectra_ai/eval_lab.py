@@ -1,7 +1,10 @@
 """Лаборатория моделін бағалау: README хаттамасы + сенім аралықтары, түр саны / түр бойынша бөлу, калибровка, k > 3 стресс-тесті.
 
   python -m spectra_ai.eval_lab [--n 4000] [--seed 20261116] [--checkpoint checkpoints/spectral_net.pt]
-                                [--previous алдыңғы_модель.pt] [--stress-max-species 8]
+                                [--previous алдыңғы_модель.pt] [--stress-max-species 8] [--intensity lte|rel]
+
+`--intensity` — тест спектрлерінің сызық физикасы; әдепкіде `--checkpoint` оқытылған режим.
+README-дегі v1–v3 сандары `--intensity rel`-мен қайталанады.
 
 Хаттама: оқыту (seed 1 / 2) мен валидацияға (seed 999) кірмеген жаңа синтетикалық спектрлер, әр спектрде 1–3 түр.
 `--previous` берілсе, екі модель бір таңдамамен өлшенеді де, айырманың жұптасқан ДИ-ы шығады.
@@ -19,7 +22,7 @@ import torch
 from .metrics import bootstrap, counts, ece, prf, summarize
 from .model import SpectralAttentionNet
 from .nist import load_database
-from .synth import N_POINTS, T_MAX, T_MIN, SyntheticSpectra, make_spectrum
+from .synth import INTENSITY_MODES, N_POINTS, T_MAX, T_MIN, SyntheticSpectra, make_spectrum
 
 
 def load(path, species):
@@ -37,19 +40,20 @@ def predict(model, X, batch=256):
     return torch.cat([o[0] for o in out]).numpy(), torch.cat([o[1] for o in out]).numpy()
 
 
-def protocol_set(db, n, seed):
+def protocol_set(db, n, seed, intensity="rel"):
     """README хаттамасы: SyntheticSpectra, 0-эпоха (оқытуда seed 1/2 және эпоха нөмірімен тәуелсіз ағын)."""
-    ds = SyntheticSpectra(db, n, seed=seed)
+    ds = SyntheticSpectra(db, n, seed=seed, intensity=intensity)
     ds.set_epoch(0)
     items = [ds[i] for i in range(n)]
     return (torch.stack([it[0] for it in items]), np.stack([it[1].numpy() for it in items]) > 0,
             np.array([float(it[2]) for it in items]))
 
 
-def stress_set(db, species, n, seed, max_species):
+def stress_set(db, species, n, seed, max_species, intensity="rel"):
     X, Y, T = [], [], []
     for i in range(n):
-        s, y, t = make_spectrum(db, species, np.random.default_rng([seed + 1, i]), max_species=max_species)
+        s, y, t = make_spectrum(db, species, np.random.default_rng([seed + 1, i]), max_species=max_species,
+                                intensity=intensity)
         X.append(s), Y.append(y), T.append(t)
     return torch.from_numpy(np.stack(X))[:, None], np.stack(Y) > 0, np.array(T)
 
@@ -77,18 +81,21 @@ def main():
     ap.add_argument("--previous", default=None, help="алдыңғы модель (жұптасқан салыстыру үшін)")
     ap.add_argument("--stress-max-species", type=int, default=8, help="0 — стресс-тестті өткізіп жіберу")
     ap.add_argument("--stress-n", type=int, default=2400)
+    ap.add_argument("--intensity", choices=INTENSITY_MODES, default=None,
+                    help="тест спектрлерінің физикасы (әдепкі: --checkpoint оқытылған режим)")
     ap.add_argument("--n-boot", type=int, default=2000)
     a = ap.parse_args()
 
     db = load_database()
     species = sorted(db)
     model, ck = load(a.checkpoint, species)
-    X, Y, T = protocol_set(db, a.n, a.seed)
+    intensity = a.intensity or ck.get("intensity", "rel")
+    X, Y, T = protocol_set(db, a.n, a.seed, intensity)
     logits, c, terr = run(model, X, Y, T)
     models = {"current": c}
     extras = {"current": {"T_MAE_K": terr}}
     out = {
-        "protocol": f"{a.n} жаңа синтетикалық спектр, seed {a.seed}, k = 1..3 түр",
+        "protocol": f"{a.n} жаңа синтетикалық спектр, seed {a.seed}, k = 1..3 түр, интенсивтілік: {intensity}",
         "checkpoint": {"file": a.checkpoint, "epoch": ck.get("epoch"), "max_species_trained": ck.get("max_species", 3),
                        "trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad)},
         "test": {**summarize(c), "T_MAE_K": float(terr.mean()),
@@ -116,7 +123,7 @@ def main():
     out["macro_f1"] = float(np.mean([r["f1"] for r in per]))
 
     if a.stress_max_species > 3:
-        Xs, Ys, Ts = stress_set(db, species, a.stress_n, a.seed, a.stress_max_species)
+        Xs, Ys, Ts = stress_set(db, species, a.stress_n, a.seed, a.stress_max_species, intensity)
         _, cs, terr_s = run(model, Xs, Ys, Ts)
         out["stress"] = {"max_species": a.stress_max_species, "n": a.stress_n,
                          "by_k": by_k(cs, terr_s, Ys.sum(1).astype(int), range(1, a.stress_max_species + 1))}

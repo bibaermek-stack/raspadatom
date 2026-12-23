@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .elements import HC_EV_NM, ionization_ev, vac_to_air
+from .elements import HC_EV_NM, KB_EV, T_REF, ionization_ev, vac_to_air
 
 DEFAULT_SPECIES = [
     "H I", "He I", "Li I", "Na I", "K I", "Mg I", "Mg II", "Ca I", "Ca II",
@@ -106,9 +106,26 @@ def build_database(species=DEFAULT_SPECIES, out=CSV_PATH, **kw) -> pd.DataFrame:
     return db
 
 
+def effective_ga(lines: pd.DataFrame) -> np.ndarray:
+    """Бір түрдің әр сызығына g_k·A_ki (с⁻¹): LTE интенсивтілігі осыдан есептеледі.
+
+    NIST-те A_ki барлық сызыққа берілмеген (5170-тен 2967-сінде ғана). Ондай сызықтарға NIST `Rel`-ден бағалау:
+    g·A ≈ c · Rel · λ · exp(E_k / kT_ref), мұнда c — сол түрдің A_ki белгілі сызықтарындағы (g·A) / (Rel·λ·e^{E_k/kT_ref})
+    медианасы. T = T_ref кезінде мұндай сызықтың жарықтығы бұрынғы Rel-ге пропорционал болып қалады, тек түрдің
+    LTE шкаласына келтірілген. Бағалау дәл емес: медианалық қате түрге қарай 0.04–1.2 дәреже.
+    """
+    ga = (lines.gk * lines.aki).to_numpy(dtype=float)
+    known = np.isfinite(ga) & (ga > 0)
+    est = (lines.rel * lines.wl_nm * np.exp(lines.ek_ev / (KB_EV * T_REF))).to_numpy(dtype=float)
+    scale = float(np.median(ga[known] / est[known])) if known.any() else 1.0
+    return np.where(known, ga, scale * est)
+
+
 def load_database(path=CSV_PATH) -> dict[str, pd.DataFrame]:
+    """CSV -> {түр: сызықтар}. Туынды `ga` бағаны (effective_ga) жадта қосылады, CSV-ге жазылмайды."""
     db = pd.read_csv(path)
-    return {sp: g.reset_index(drop=True) for sp, g in db.groupby("species", sort=True)}
+    return {sp: g.reset_index(drop=True).assign(ga=effective_ga(g))
+            for sp, g in db.groupby("species", sort=True)}
 
 
 if __name__ == "__main__":

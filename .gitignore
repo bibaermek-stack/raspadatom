@@ -4,6 +4,7 @@ __pycache__/
 node_modules/
 checkpoints/*
 !checkpoints/spectral_net.pt
+!checkpoints/spectral_net_v3.pt
 !checkpoints/camera_net.pt
 !checkpoints/measured_libs.pt
 !checkpoints/measured_libs.json

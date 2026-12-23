@@ -35,7 +35,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=3000)
     ap.add_argument("--checkpoint", default="checkpoints/camera_net.pt")
-    ap.add_argument("--baseline", default="checkpoints/spectral_net.pt")
+    ap.add_argument("--baseline", default="checkpoints/spectral_net_v3.pt")
     ap.add_argument("--previous", default=None, help="алдыңғы камера моделі (ортақ атомдық түрлер бойынша салыстыру)")
     ap.add_argument("--n-boot", type=int, default=2000, help="bootstrap қайталау саны (ДИ үшін)")
     a = ap.parse_args()
