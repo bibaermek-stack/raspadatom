@@ -426,6 +426,8 @@
     $$('#scaleSeg button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.scale === state.scale ? 'true' : 'false'); });
     $$('#sceneSeg button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.scene === state.scene ? 'true' : 'false'); });
     $('#btnMystery').textContent = my ? 'Жаңа қоспа' : 'Белгісіз қоспа';
+    $('#labShare').disabled = my;
+    $('#shareBox').hidden = true;
   }
 
   function renderBanner() {
@@ -477,6 +479,7 @@
   function redrawSoon() { if (rafPending) return; rafPending = true; requestAnimationFrame(function () { rafPending = false; drawStrip(); drawGraph(); drawLevels(); }); }
 
   function refreshSpectrum(keepTr) {
+    $('#shareBox').hidden = true;
     compute(); buildRefLines();
     if (!keepTr) ensureTransition();
     renderTable(); drawStrip(); drawGraph(); updateBench(); runAI();
@@ -545,6 +548,9 @@
       setZoom([lo, lo + width]);
     });
     $('#labZoomReset').addEventListener('click', function () { setZoom(null); });
+    $('#labShare').addEventListener('click', shareLink);
+    $('#labPng').addEventListener('click', exportPng);
+    window.addEventListener('hashchange', function () { if (applyLink(location.hash)) { refreshAll(); setZoom(null); } });
     $('#labCapture').addEventListener('click', function () {
       var spectrum = cache.spec;
       var name = state.mystery ? 'Белгісіз қоспа' : state.sel.map(function (s) { return sname(byName[s.name]); }).join(' + ') || 'Зертхана спектрі';
@@ -620,6 +626,47 @@
     new MutationObserver(redrawSoon).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
+  // ================= бөлісу және PNG =================
+  function applyLink(hash) {
+    var patch = SL.share.decode(hash, byName);
+    if (!patch) return false;
+    state.mystery = null; state.tr = null; state.zoom = null;
+    Object.keys(patch).forEach(function (k) { state[k] = patch[k]; });
+    return true;
+  }
+  function shareLink() {
+    var url = location.href.split('#')[0] + SL.share.encode(state), input = $('#shareUrl'), msg = $('#shareMsg');
+    $('#shareBox').hidden = false;
+    input.value = url; input.select();
+    msg.textContent = 'Сілтемені көшіріп алыңыз';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { msg.textContent = 'Сілтеме көшірілді'; }, function () { /* қолмен көшіреді */ });
+    }
+  }
+  function sampleTitle() {
+    if (state.mystery) return 'Белгісіз қоспа';
+    return state.sel.map(function (s) { return sname(byName[s.name]); }).join(' + ') + ' · T = ' + Math.round(state.T) + ' K' +
+      (state.mode === 'absorption' ? ' · жұтылу' : '');
+  }
+  function exportPng() {
+    var g = $('#graph'), s = $('#strip'); if (!g.width || !s.width) return;
+    var k = g.width / g.clientWidth, head = Math.round(28 * k), stripH = Math.round(s.height * g.width / s.width);
+    var out = document.createElement('canvas'); out.width = g.width; out.height = head + stripH + g.height;
+    var c = out.getContext('2d');
+    c.fillStyle = css('--graph-bg'); c.fillRect(0, 0, out.width, out.height);
+    c.fillStyle = css('--fg'); c.textBaseline = 'middle'; c.font = '600 ' + Math.round(13 * k) + 'px Inter, system-ui, sans-serif';
+    c.fillText(sampleTitle() + ' · Спектр зертханасы', 10 * k, head / 2);
+    c.drawImage(s, 0, head, g.width, stripH);
+    c.drawImage(g, 0, head + stripH);
+    out.toBlob(function (blob) { if (blob) download(blob, 'spektr.png'); }, 'image/png');
+  }
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = name;
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
   var CAP_BENCH = 'Снелл заңы: көк сәуле күштірек бұрылады. Дисперсия үлкейтілген; УК әйнекте жұтылады.';
   function setScene(name) {
     state.scene = name;
@@ -644,6 +691,7 @@
     atom.onPhase = function (text) { atom.phaseText = text; if (state.scene === 'atom') $('#sceneCaption').textContent = text; };
     buildSpeciesGrid(); buildPresets(); bind();
     $('#aiMeta').textContent = '1D-CNN + Transformer · синтетикалық NIST спектрлерінде оқытылған';
+    applyLink(location.hash);
     refreshAll();
     setScene('atom');
     window.__SL = { state: state, atom: atom, bench: bench, cache: cache, model: model, startMystery: startMystery, applyPreset: applyPreset, PRESETS: PRESETS, refreshAll: refreshAll };

@@ -58,6 +58,21 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     await page.click('#bReveal'); await page.waitForTimeout(150);
     check(!(await page.locator('#bExit').isHidden()), name + ': Шығу түймесі жоқ');
     await page.click('#bExit'); await page.waitForTimeout(250);
+    // тақырып: жүйе -> қараңғы -> ашық -> жүйе
+    const theme = () => page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    await page.click('#themeBtn'); check(await theme() === 'dark', name + ': тақырып қараңғыға ауыспады');
+    await page.click('#themeBtn'); check(await theme() === 'light', name + ': тақырып ашыққа ауыспады');
+    await page.click('#themeBtn'); check(await theme() === null, name + ': тақырып жүйеге оралмады');
+    // сілтеме және PNG
+    await page.click('#labShare');
+    check(/#lab\?s=/.test(await page.inputValue('#shareUrl')), name + ': сілтеме құрылмады');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#labPng')]);
+    const png = fs.readFileSync(await dl.path());
+    check(png.length > 1000 && png.subarray(1, 4).toString() === 'PNG', name + ': PNG экспорты жарамсыз');
+    await page.goto('file://' + file + '#lab?s=Na_I:0.8,Hg_I:1&T=12000&r=vis');
+    await page.waitForTimeout(300);
+    const linked = await page.evaluate(() => [window.__SL.state.sel.map(s => s.name).join(), window.__SL.state.T, window.__SL.state.range].join('|'));
+    check(linked === 'Na I,Hg I|12000|vis', name + ': сілтемеден күй қалпына келмеді: ' + linked);
     // барлық түр үшін өту тексеру: әр түрді таңдау қатесіз
     const names = await page.$$eval('#speciesGrid .sp', b => b.map(x => x.dataset.n));
     for (const n of names) { await page.click('.sp[data-n="' + n + '"]'); await page.waitForTimeout(20); }

@@ -19,6 +19,7 @@
       <button type="button" data-view="measure" aria-pressed="false">Өлшеулер</button>
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
+    <button type="button" class="btn small ghost top-btn" id="themeBtn">◐ Жүйе</button>
   </header>
 
   <div id="viewLab">
@@ -103,6 +104,12 @@
             <button class="btn small" id="labZoomIn" type="button" aria-label="Спектр графигін үлкейту">Үлкейту</button>
             <button class="btn small" id="labZoomReset" type="button" disabled>Толық аралық</button>
             <button class="btn small" id="labCapture" type="button">Өлшеулерге ашу</button>
+            <button class="btn small" id="labShare" type="button">Сілтеме</button>
+            <button class="btn small" id="labPng" type="button">PNG</button>
+          </div>
+          <div class="share-box" id="shareBox" hidden>
+            <input id="shareUrl" type="text" readonly aria-label="Бөлісу сілтемесі">
+            <span class="hint" id="shareMsg" role="status"></span>
           </div>
           <div class="readout" id="readout"></div>
         </div>
@@ -339,6 +346,7 @@
 <script src="data/lines.js"></script>
 <script src="data/model.js"></script>
 <script src="data/model_cam.js"></script>
+<script src="js/theme.js"></script>
 <script src="js/physics.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/engine3d.js"></script>
@@ -354,6 +362,7 @@
 <script src="js/boltzmann.js"></script>
 <script src="js/boltzmann-view.js"></script>
 <script src="js/measurement-panel.js"></script>
+<script src="js/share.js"></script>
 <script src="js/app.js"></script>
 <script src="js/campanel.js"></script>
 </body>
