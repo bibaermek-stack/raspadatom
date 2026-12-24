@@ -20,7 +20,7 @@
     setView(viewFromHash());
     return;
   }
-  var P = SL.physics, AI = SL.ai, C = SL.camera, CS = SL.camsim, CAL = SL.calibration;
+  var P = SL.physics, AI = SL.ai, C = SL.camera, CS = SL.camsim, CAL = SL.calibration, RS = SL.response;
   var species = D.species, byName = {};
   species.forEach(function (s) { byName[s.name] = s; });
   var model = new AI.Model(MC);
@@ -32,7 +32,8 @@
     cal: null, calAxis: null, anchors: [{ x: null }, { x: null }], pick: 0, hover: null, zoom: null, selected: null, flipUser: null,
     ai: null, ver: null, fwhm: 4, live: null, frozen: false, label: '', source: '', drawing: false,
     sim: { seed: 1, geo: null, src: null, last: null }, lastAI: 0, aiTimer: 0,
-    lin: null, dark: null, darkOf: null, darkUsed: false, darkBad: false, acc: null, job: 0      // орташаланған кадр, қараңғы кадр, жиналып жатқан кадрлар
+    lin: null, dark: null, darkOf: null, darkUsed: false, darkBad: false, acc: null, job: 0,     // орташаланған кадр, қараңғы кадр, жиналып жатқан кадрлар
+    resp: null, respOn: false                                                                  // спектрлік сезімталдық қисығы (график пен CSV үшін ғана)
   };
 
   // ================= көрініс ауыстыру =================
@@ -260,12 +261,13 @@
     cs.source = 'simulation';
     var o = cs.sim.geo, seed = cs.sim.seed * 1000 + i * 17 + cs.sim.shot;
     var opts = { theta: o.theta, Lb: o.Lb, fixCx: o.cx, fixCy: o.cy, sigv: o.sigv, lamLo: o.lamLo, lamHi: o.lamHi, flip: o.flip, fwhm: o.fwhm, curv: o.curv, cutR: o.cutR, blobR: o.blobR, blobOff: o.blobOff, amb: o.amb, gradA: o.gradA, gradDir: o.gradDir };
+    if (src.id === 'bulb') opts.peak = 0.45;         // үздіксіз көзді қанықпайтын экспозициямен «түсіреміз»
     cs.sim.last = { src: src, opts: opts, seed: seed };
     var r = CS.render(src, species, opts, rng);
     cs.sim.src = i;
     $$('#camSamples .chip').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.i === i ? 'true' : 'false'); });
     setImage(r.img, src.title, true);
-    $('#camTruth').textContent = 'Виртуал: ' + src.title + (r.truth.length ? ' (құрамы: ' + r.truth.join(' + ') + ')' : ' (атомдық түр жоқ)');
+    $('#camTruth').textContent = 'Виртуал: ' + src.title + (src.id === 'bulb' ? ', T = 2800 K' : '') + (r.truth.length ? ' (құрамы: ' + r.truth.join(' + ') + ')' : ' (атомдық түр жоқ)');
     updateStatus('Виртуал камера: ' + src.title);
   }
 
@@ -476,9 +478,9 @@
     var th = { bg: css('--graph-bg'), grid: css('--graph-grid'), axis: css('--graph-axis'), curve: css('--graph-curve'), accent: css('--accent'), fg: css('--fg') };
     ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
     if (!cs.prof) { cs._plot = null; ctx.fillStyle = th.axis; ctx.font = '13px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Спектр жоқ', W / 2, H / 2); return; }
-    var cal = currentCal(), M = cs.prof.M, p = C.gauss(cs.prof.p, 0.8), mx = 1e-9, i;
+    var cal = currentCal(), M = cs.prof.M, view = shownProfile(cs.prof.p, cal), p = C.gauss(view.p, 0.8), mx = 1e-9, i;
     for (i = 0; i < M; i++) if (p[i] > mx) mx = p[i];
-    var la = C.lam(cal, 0), lb = C.lam(cal, M - 1), lo = Math.min(la, lb), hi = Math.max(la, lb);
+    var la = C.lam(cal, 0), lb = C.lam(cal, M - 1), lo = Math.max(Math.min(la, lb), view.lo), hi = Math.min(Math.max(la, lb), view.hi);
     if (cs.zoom) { lo = cs.zoom[0]; hi = cs.zoom[1]; }
     function X(l) { return ML + (l - lo) / (hi - lo) * pw; }
     function Y(v) { return bot - clamp(v / mx, 0, 1.05) / 1.05 * ph; }
@@ -486,12 +488,16 @@
     var span = hi - lo, xs = span > 500 ? 100 : span > 250 ? 50 : span > 80 ? 20 : span > 40 ? 10 : 5;
     $('#camZoomIn').disabled = span <= 20;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    for (var w = Math.ceil(lo / xs) * xs; w <= hi; w += xs) { ctx.strokeStyle = th.grid; ctx.beginPath(); ctx.moveTo(X(w), MT); ctx.lineTo(X(w), bot); ctx.stroke(); ctx.fillStyle = th.axis; ctx.fillText(String(w), X(w), bot + 8); }
+    var approximate = cal.provisional || cal.approx, unit = approximate ? 'λ, нм (шамамен)' : 'λ, нм', unitLeft = W - MR - ctx.measureText(unit).width;
+    for (var w = Math.ceil(lo / xs) * xs; w <= hi; w += xs) {
+      ctx.strokeStyle = th.grid; ctx.beginPath(); ctx.moveTo(X(w), MT); ctx.lineTo(X(w), bot); ctx.stroke(); ctx.fillStyle = th.axis;
+      if (X(w) + ctx.measureText(String(w)).width / 2 < unitLeft - 4) ctx.fillText(String(w), X(w), bot + 8);     // өлшем бірлігінің жазуымен беттеспесін
+    }
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     [0, 0.5, 1].forEach(function (t) { ctx.strokeStyle = th.grid; ctx.beginPath(); ctx.moveTo(ML, Y(t * mx)); ctx.lineTo(W - MR, Y(t * mx)); ctx.stroke(); ctx.fillStyle = th.axis; ctx.fillText(t.toFixed(1), ML - 6, Y(t * mx)); });
-    var approximate = cal.provisional || cal.approx;
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillStyle = approximate ? th.accent : th.axis;
-    ctx.fillText(approximate ? 'λ, нм (шамамен)' : 'λ, нм', W - MR, H - 1);
+    ctx.fillText(unit, W - MR, H - 1);
+    if (view.index) { ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = th.axis; ctx.fillText('сезімталдық түзетілген', ML + 4, MT + 2); }
     ctx.save(); ctx.beginPath(); ctx.rect(ML, MT, pw, ph); ctx.clip();
     // 380–780 терезесі
     [380, 780].forEach(function (e) { if (e > lo && e < hi) { ctx.setLineDash([4, 4]); ctx.strokeStyle = th.axis; ctx.beginPath(); ctx.moveTo(X(e), MT); ctx.lineTo(X(e), bot); ctx.stroke(); ctx.setLineDash([]); } });
@@ -570,6 +576,7 @@
     pills += '<span class="pill">ажыратымдылық ≈ ' + cs.fwhm.toFixed(1) + ' нм</span> <span class="pill' + (a.continuum ? ' warn' : '') + '">сызықтылық ' + a.lin.toFixed(2) + '</span>';
     if (cs.lin) pills += ' <span class="pill ok">' + cs.lin.frames + ' кадр орташасы</span>';
     if (cs.darkUsed) pills += cs.darkBad ? ' <span class="pill warn">қараңғы кадр сигналды жойып жатыр</span>' : ' <span class="pill ok">қараңғы кадр шегерілді</span>';
+    if (respActive(a.cal)) pills += ' <span class="pill">сезімталдық түзетуі: тек график пен CSV</span>';
     function candidateList(list) { return list.map(function (p) { return '<b>' + sname(p.name) + '</b>'; }).join(', '); }
     if (evidence.status === 'unknown') verdict = '<b>Құрамы белгісіз.</b> Анықтауға жеткілікті дәлел жиналмады.';
     else verdict = (evidence.status === 'partial' ? 'Жартылай анықталды. ' : '') + 'Спектр сызықтарымен қолдау тапқан түрлер: ' + candidateList(evidence.supported) + '.';
@@ -644,7 +651,50 @@
     var measured = hasMeasuredAxis();
     $('#camApplyProfile').disabled = !selected || !cs.img;
     $('#camDeleteProfile').disabled = !selected;
-    $('#camSaveProfile').disabled = $('#camCapture').disabled = !measured;
+    $('#camSaveProfile').disabled = $('#camCapture').disabled = $('#camRespEstimate').disabled = !measured;
+  }
+
+  // ================= спектрлік сезімталдық (қыздыру шамы) =================
+  function respActive(cal) { return Boolean(cs.resp && cs.respOn && cal && !cal.provisional && !cal.approx); }
+  function axisOf(cal, M) { var wl = new Float64Array(M); for (var i = 0; i < M; i++) wl[i] = C.lam(cal, i); return wl; }
+  // графикке және CSV-ге арналған спектр; түзетілгенде index — сенімді аралықтағы ұяшықтар
+  function shownProfile(p, cal) {
+    var none = { p: p, index: null, lo: -Infinity, hi: Infinity };
+    if (!respActive(cal)) return none;
+    var c = RS.correct(axisOf(cal, p.length), p, cs.resp);
+    if (c.index.length < 2) return none;
+    var out = new Float32Array(p.length);
+    c.index.forEach(function (j, k) { out[j] = c.intensity[k]; });
+    // аралықтан тыс ұяшықтарға шеткі мәнді қоямыз (график қиып тастайды): тегістеу шетте жалған құлдырау жасамасын
+    var first = c.index[0], last = c.index[c.index.length - 1];
+    out.fill(out[first], 0, first); out.fill(out[last], last + 1);
+    return { p: out, index: c.index, lo: cs.resp.lo, hi: cs.resp.hi };
+  }
+  function updateResponse() {
+    var r = cs.resp;
+    $('#camRespUseLabel').hidden = $('#camRespClear').hidden = !r;
+    $('#camRespUse').checked = cs.respOn;
+    if (!r) { msg('#camRespStatus', ''); return; }
+    msg('#camRespStatus', 'Сезімталдық қисығы: ' + r.lo + '–' + r.hi + ' нм, шам ' + r.T + ' K. ' +
+      (cs.respOn ? 'График пен CSV түзетілген спектрді көрсетеді, модельге бастапқы спектр беріледі.' : 'Қолдану үшін белгіні қойыңыз.') +
+      (cs.respOn && !hasMeasuredAxis() ? ' Әзірге қолданылмады: толқын ұзындығын калибрлеңіз.' : ''), 'ok');
+  }
+  function refreshResponse() { resetGraph(); updateResponse(); drawGraph(); renderAI(); }
+  function estimateResponse() {
+    if (!hasMeasuredAxis()) return;
+    var cal = cs.cal, p = cs.prof.p, resp;
+    try { resp = RS.estimate(axisOf(cal, p.length), p, +$('#camRespT').value, { sat: cs.prof.sat, lineness: C.lineness(p, cal) }); }
+    catch (e) { msg('#camRespStatus', e.message, 'bad'); return; }
+    cs.resp = resp; cs.respOn = true;
+    var saved = true;
+    try { RS.save(window.localStorage, resp); } catch (e) { saved = false; }
+    refreshResponse();
+    if (!saved) msg('#camRespStatus', 'Қисық есептелді, бірақ браузерге сақталмады: бет жабылса жоғалады.', 'bad');
+  }
+  function clearResponse() {
+    try { RS.clear(window.localStorage); } catch (e) { /* сақтау қолжетімсіз */ }
+    cs.resp = null; cs.respOn = false;
+    refreshResponse(); msg('#camRespStatus', 'Сезімталдық қисығы өшірілді.');
   }
   function refreshProfiles(selected) {
     var select = $('#camProfiles'), profiles = CAL.listProfiles(window.localStorage);
@@ -724,6 +774,9 @@
     });
     $('#camExpLock').addEventListener('change', function () { lockCamera(this.checked); });
     $('#camExposure').addEventListener('input', function () { setExposure(this.value / 1000); });
+    $('#camRespEstimate').addEventListener('click', estimateResponse);
+    $('#camRespClear').addEventListener('click', clearResponse);
+    $('#camRespUse').addEventListener('change', function () { cs.respOn = this.checked; refreshResponse(); });
     $('#camAverage').addEventListener('click', doAverage);
     $('#camDark').addEventListener('click', doDark);
     $('#camDarkClear').addEventListener('click', function () {
@@ -763,10 +816,14 @@
     }); });
     $('#camCapture').addEventListener('click', function () {
       if (!hasMeasuredAxis()) return;
-      var cal = cs.cal, p = cs.prof.p;
-      var wavelengths = Array.from(p, function (_, i) { return C.lam(cal, i); });
-      var peaks = profilePeaks(C.gauss(p, 0.8)).map(function (pk) { return { wavelength: C.lam(cal, pk.x), intensity: pk.h }; });
-      SL.measurementPanel.capture({ name: cs.label || 'Камера спектрі', source: 'camera', wavelengths: wavelengths, intensity: p, peaks: peaks });
+      var cal = cs.cal, view = shownProfile(cs.prof.p, cal), name = cs.label || 'Камера спектрі';
+      var index = view.index || Array.from(view.p, function (_, i) { return i; });
+      var wavelengths = index.map(function (i) { return C.lam(cal, i); });
+      var intensity = index.map(function (i) { return view.p[i]; });
+      var peaks = profilePeaks(C.gauss(view.p, 0.8)).map(function (pk) { return { wavelength: C.lam(cal, pk.x), intensity: pk.h }; })
+        .filter(function (pk) { return pk.wavelength >= view.lo && pk.wavelength <= view.hi; });
+      if (view.index) name += ' (сезімталдық түзетілген)';
+      SL.measurementPanel.capture({ name: name, source: 'camera', wavelengths: wavelengths, intensity: intensity, peaks: peaks });
     });
 
     // қолмен ROI: суретте спектр жолағы бойымен сүйреңіз (нақты фотода автоматты табу сәтсіз болғанда)
@@ -889,6 +946,8 @@
 
   function init() {
     buildSamples(); bind(); roiLabels(); calState();
+    try { cs.resp = RS.load(window.localStorage); } catch (e) { cs.resp = null; }
+    updateResponse();
     changeProfile(function () { refreshProfiles(); return ''; });
     $('#camAiMeta').textContent = '1D-CNN + Transformer · камера домені (380–780 нм)';
     $('#camFooter').innerHTML = 'Кескіннен спектр: жолақ PCA арқылы табылады, бұрышы мен қисықтығы ескеріліп профиль алынады (sRGB → сызықтық, фон алынады), калибровка λ = a·пиксель + b. ' +

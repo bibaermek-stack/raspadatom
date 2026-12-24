@@ -239,6 +239,17 @@
                 <p class="hint" id="camControlStatus" role="status" style="margin:6px 0 0"></p>
               </div>
               <p class="hint" id="camPrecisionStatus" role="status" style="margin:8px 0 0">Орташалау кездейсоқ шуды азайтады. Қараңғы кадр (жарық көзі жабық) фон мен шағылыстарды алып тастайды: файлмен жұмыс істегенде алдымен жабық күйде түсірілген суретті жүктеп, «Қараңғы кадрды алу» басыңыз.</p>
+              <details class="sec" id="camRespBox">
+                <summary>Спектрлік сезімталдық (галоген шамы)</summary>
+                <p class="hint">Камера мен тор түстерді бірдей сезбейді. Алдымен толқын ұзындығын калибрлеңіз, содан кейін қондырғыны қозғалтпай қыздыру (галоген) шамын түсіріп, «Сезімталдықты есептеу» басыңыз.</p>
+                <label class="field" for="camRespT">Шамның түс температурасы, K <input id="camRespT" type="number" min="1800" max="6500" step="10" value="2856"></label>
+                <div class="row" style="margin-top:8px">
+                  <button class="btn small" id="camRespEstimate" type="button" disabled>Сезімталдықты есептеу</button>
+                  <button class="btn small ghost" id="camRespClear" type="button" hidden>Өшіру</button>
+                </div>
+                <label class="hint" id="camRespUseLabel" style="display:block;margin-top:8px" hidden><input id="camRespUse" type="checkbox"> Графикте және CSV-де түзетуді қолдану</label>
+                <p class="hint" id="camRespStatus" role="status" style="margin:8px 0 0"></p>
+              </details>
             </div>
             <div class="sec">
               <span class="lbl">Жолақ (ROI)</span>
@@ -509,6 +520,7 @@
 <script src="js/camsim.js"></script>
 <script src="js/calibration.js"></script>
 <script src="js/camera-controls.js"></script>
+<script src="js/response.js"></script>
 <script src="js/measurements.js"></script>
 <script src="js/spectrum-confidence.js"></script>
 <script src="js/lab-analysis.js"></script>

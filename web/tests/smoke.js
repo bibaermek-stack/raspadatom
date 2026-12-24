@@ -141,6 +141,29 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       assert.ok(await page.locator('#camCapture').isEnabled());
       assert.match(await page.textContent('#camProfileStatus'), /қолданылды/);
     }
+    // сезімталдық: CFL бойынша калибрленген қондырғыда қыздыру шамы түсіріледі
+    {
+      const resp = () => page.textContent('#camRespStatus'), aiText = () => page.textContent('#camAiBody');
+      await page.click('#camRespBox summary');
+      await page.locator('#camSamples .chip').nth(8).click(); await page.waitForTimeout(500);
+      await page.fill('#camRespT', '2800');
+      await page.click('#camRespEstimate'); await page.waitForTimeout(500);
+      check(/Сезімталдық қисығы: \d+–\d+ нм/.test(await resp()) && await page.isChecked('#camRespUse'), name + ': сезімталдық есептелмеді: ' + await resp());
+      check(/сезімталдық түзетуі/.test(await aiText()), name + ': түзету белгісі жоқ');
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(wide <= 1, name + ': сезімталдық бөлімінен кейін көлденең скролл ' + wide + 'px');
+      await page.click('#camCapture'); await page.waitForTimeout(400);
+      check(/сезімталдық түзетілген/.test(await page.inputValue('#measurementName')), name + ': түзетілген спектр өлшеулерге өтпеді');
+      await page.click('[data-view=cam]'); await page.waitForTimeout(300);
+      // сызықты көз шам ретінде қабылданбайды, ал бұрынғы қисық қалады
+      await page.locator('#camSamples .chip').first().click(); await page.waitForTimeout(500);
+      await page.click('#camRespEstimate'); await page.waitForTimeout(300);
+      check(/үздіксіз спектр емес/.test(await resp()), name + ': CFL қыздыру шамы ретінде қабылданды: ' + await resp());
+      await page.uncheck('#camRespUse'); await page.waitForTimeout(400);
+      check(!/сезімталдық түзетуі/.test(await aiText()), name + ': түзету өшірілмеді');
+      await page.click('#camRespClear'); await page.waitForTimeout(200);
+      check(await page.isHidden('#camRespUseLabel') && await page.isHidden('#camRespClear'), name + ': қисық өшірілмеді');
+    }
     for (const i of [1, 2, 3, 8]) { await page.locator('#camSamples .chip').nth(i).click(); await page.waitForTimeout(250); }
     check(await page.locator('#camAiBody .bar').count() > 3, name + ': камера: үлгілерден кейін ЖИ жоқ');
     // қолмен ROI: суретте сызық сүйреу (автоматты табу сәтсіз болатын нақты фотолар үшін)
