@@ -167,7 +167,7 @@ button.pt-cell[aria-pressed="true"] { border-color: var(--accent); background: c
 .abs-graphs figure { margin: 0; min-width: 0; }
 .abs-graphs canvas { display: block; width: 100%; height: 260px; border: 1px solid var(--line); border-radius: 6px; }
 #absTable .num-in { margin-left: 0; }
-@media (max-width: 560px) { #absTable th, #absTable td { padding: 4px 3px; } #absTable .num-in { width: 70px; } #absTable td select { max-width: 150px; } }
+@media (max-width: 560px) { #absTable th, #absTable td { padding: 4px 3px; } #absTable th { white-space: normal; } #absTable .num-in { width: 70px; } #absTable td select { max-width: 150px; } }
 #printReport { display: none; }
 @media print {
   body.printing-report > *:not(#printReport) { display: none !important; }

@@ -305,6 +305,24 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     }
     const overAbs = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     check(overAbs <= 1, name + ': жұтылу: көлденең скролл ' + overAbs + 'px');
+    // стандартты қоспа: матрица демосында 12 мг/л табылады
+    await page.selectOption('#absMethod', 'add');
+    await page.click('#absDemo');
+    const added = await page.textContent('#absResult');
+    check(/c = 1[12]\.\d+ ± 0\.\d+ мг\/л/.test(added) && added.includes('95 % сенім аралығы'), name + ': стандартты қоспа: нәтиже жоқ (' + added + ')');
+    check(await page.isHidden('#absUnknownField') && await page.isVisible('#absFactorField'), name + ': стандартты қоспа: өрістер');
+    await page.fill('#absFactor', '5');
+    await page.locator('#absFactor').blur();
+    check(/c = (59|60|61)\.\d+ ± /.test(await page.textContent('#absResult')), name + ': стандартты қоспа: сұйылту еселігі');
+    if (name === 'desktop') {
+      const addCsv = page.waitForEvent('download');
+      await page.click('#absCsv');
+      assert.match(fs.readFileSync(await (await addCsv).path(), 'utf8'), /^role,name,concentration[^\r]*,std_error,dilution_factor\r\n[\s\S]*\r\nunknown_by_addition,/);
+    }
+    const overAdd = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overAdd <= 1, name + ': стандартты қоспа: көлденең скролл ' + overAdd + 'px');
+    await page.selectOption('#absMethod', 'calib');
+    check(/c = 1[67]\.\d+ ± /.test(await page.textContent('#absResult')), name + ': жұтылу: әдісті ауыстырғанда калибрлеу жоғалды');
     // ЖИ түсіндірмесі мен шуға сезімталдық
     await page.click('[data-view=lab]');
     await page.waitForFunction(() => document.querySelector('#aiBody button.why'));

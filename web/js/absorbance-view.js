@@ -7,17 +7,34 @@
 
   function $(id) { return document.getElementById(id); }
   function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-  function emptyState() { return { ref: '', dark: '', unknown: '', wl: '', band: 5, unit: 'мг/л', standards: [{ id: '', c: '' }, { id: '', c: '' }, { id: '', c: '' }] }; }
+  var HINT = {
+    calib: 'Таза еріткішті (I₀) және концентрациясы белгілі 3–5 үлгіні камерадан не CSV-ден өлшеулер тарихына сақтап, төменде таңдаңыз. Камераның экспозициясы мен ақ балансы барлық өлшеуде бірдей болуы керек.',
+    add: 'Бірдей көлемге дейін жеткізілген бірнеше ерітіндіні сақтаңыз: біреуіне тек үлгі (қосылған концентрация 0), қалғандарына үлгі мен белгілі мөлшерде стандарт. «Қосылған концентрация» — стандарттан өлшенетін ерітіндіге түскен мөлшер. Үлгі V_x мл-ден V_t мл-ге сұйылтылса, сұйылту еселігіне V_t/V_x жазыңыз. Әдіс матрицаның жұтылу коэффициентіне әсерін өтейді, матрицаның өз жұтылуын (фонды) өтемейді.'
+  };
+
+  function emptyRows() { return [{ id: '', c: '' }, { id: '', c: '' }, { id: '', c: '' }]; }
+  function emptyState() {
+    var additions = emptyRows();
+    additions[0].c = '0';
+    return { method: 'calib', ref: '', dark: '', unknown: '', wl: '', band: 5, unit: 'мг/л', factor: 1, standards: emptyRows(), additions: additions };
+  }
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (s && Array.isArray(s.standards)) return Object.assign(emptyState(), s);
+      if (s && Array.isArray(s.standards)) {
+        var st = Object.assign(emptyState(), s);
+        if (!Array.isArray(st.additions)) st.additions = emptyState().additions;
+        if (st.method !== 'add') st.method = 'calib';
+        return st;
+      }
     } catch (e) { /* бұзылған дерек: басынан */ }
     return emptyState();
   }
   var state = load();
+  function rows() { return state.method === 'add' ? state.additions : state.standards; }
+  // демо таңдалып тұрғанда пайдаланушының сақталған баптауы өзгермейді
   function save() {
-    var ids = [state.ref, state.dark, state.unknown].concat(state.standards.map(function (s) { return s.id; }));
+    var ids = [state.ref, state.dark, state.method === 'add' ? '' : state.unknown].concat(rows().map(function (s) { return s.id; }));
     if (ids.some(function (id) { return /^demo-/.test(id); })) return;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* сақталмаса да жұмыс істейді */ }
   }
@@ -35,7 +52,15 @@
   }
 
   function renderSetup() {
-    var list = records();
+    var list = records(), add = state.method === 'add', word = add ? 'Қоспа ' : 'Стандарт ';
+    $('absMethod').value = state.method;
+    $('absHint').textContent = HINT[state.method];
+    $('absFactorField').hidden = !add;
+    $('absFactor').value = state.factor;
+    $('absUnknownField').hidden = add;
+    $('absColRecord').textContent = add ? 'Ерітінді өлшемі' : 'Стандарт өлшемі';
+    $('absColConc').textContent = add ? 'Қосылған концентрация' : 'Концентрация';
+    $('absAdd').textContent = add ? '+ Ерітінді' : '+ Стандарт';
     fill($('absRef'), list, 'Таңдаңыз', state.ref);
     fill($('absDark'), list, 'Жоқ', state.dark);
     fill($('absUnknown'), list, 'Таңдаңыз', state.unknown);
@@ -44,36 +69,36 @@
     $('absUnit').value = state.unit;
     var body = document.querySelector('#absTable tbody');
     body.replaceChildren();
-    state.standards.forEach(function (std, k) {
+    rows().forEach(function (std, k) {
       var tr = document.createElement('tr'), td1 = tr.insertCell(), td2 = tr.insertCell(), td3 = tr.insertCell(), td4 = tr.insertCell();
       var select = document.createElement('select');
-      select.setAttribute('aria-label', 'Стандарт ' + (k + 1) + ' өлшемі');
+      select.setAttribute('aria-label', word + (k + 1) + ' өлшемі');
       fill(select, list, 'Өлшем таңдаңыз', std.id);
       select.addEventListener('change', function () { std.id = select.value; update(); });
       var input = document.createElement('input');
       input.type = 'number'; input.min = '0'; input.step = 'any'; input.value = std.c; input.className = 'num-in';
-      input.setAttribute('aria-label', 'Стандарт ' + (k + 1) + ' концентрациясы');
+      input.setAttribute('aria-label', word + (k + 1) + ' концентрациясы');
       input.addEventListener('input', function () { std.c = input.value; update(); });
       var remove = document.createElement('button');
       remove.type = 'button'; remove.className = 'btn small ghost'; remove.textContent = '✕';
-      remove.setAttribute('aria-label', 'Стандарт ' + (k + 1) + ' жолын өшіру');
-      remove.addEventListener('click', function () { state.standards.splice(k, 1); renderSetup(); update(); });
+      remove.setAttribute('aria-label', word + (k + 1) + ' жолын өшіру');
+      remove.addEventListener('click', function () { rows().splice(k, 1); renderSetup(); update(); });
       td1.append(select); td2.append(input); td3.className = 'num abs-a'; td4.append(remove);
       body.append(tr);
     });
   }
 
-  // барлық есеп: таңдалған өлшеулерден A, калибрлеу және белгісіз үлгі
+  // барлық есеп: таңдалған өлшеулерден A, түзу және белгісіз үлгі
   function compute() {
     var list = records(), find = function (id) { return list.filter(function (r) { return r.id === id; })[0]; };
-    var ref = find(state.ref), dark = find(state.dark) || null;
-    var out = { ref: ref, standards: [], unknown: null, fit: null, wl: null, half: Math.max(0, Number(state.band) || 0) };
+    var ref = find(state.ref), dark = find(state.dark) || null, add = state.method === 'add';
+    var out = { add: add, ref: ref, standards: [], unknown: null, fit: null, wl: null, half: Math.max(0, Number(state.band) || 0) };
     if (!ref) return out;
-    out.standards = state.standards.map(function (s, k) {
-      var record = find(s.id), c = s.c === '' ? NaN : Number(s.c);
+    out.standards = rows().map(function (s, k) {
+      var record = find(s.id), c = s.c === '' || (add && Number(s.c) < 0) ? NaN : Number(s.c);
       return record ? { k: k, record: record, c: c, r: B.absorbance(record, ref, dark) } : null;
     }).filter(Boolean);
-    var unknown = find(state.unknown);
+    var unknown = add ? null : find(state.unknown);
     if (unknown) out.unknown = { record: unknown, r: B.absorbance(unknown, ref, dark) };
     var strongest = out.standards.filter(function (s) { return Number.isFinite(s.c); }).sort(function (a, b) { return b.c - a.c; })[0] || out.standards[0] || out.unknown;
     var manual = Number(state.wl);
@@ -84,11 +109,28 @@
     var used = out.standards.filter(function (s) { return Number.isFinite(s.c) && s.A !== null; });
     out.used = used;
     out.fit = B.linearFit(used.map(function (s) { return s.c; }), used.map(function (s) { return s.A; }));
-    if (out.fit && out.unknown && out.unknown.A !== null) out.estimate = B.predict(out.fit, out.unknown.A);
+    if (add) {
+      out.factor = Number(state.factor) > 0 ? Number(state.factor) : 1;
+      out.addition = B.addition(out.fit, out.factor);
+      var r = out.addition;
+      if (r) { var h = r.se === null ? 0 : r.t * r.se; r.lo = r.c - h; r.hi = r.c + h; }
+    } else if (out.fit && out.unknown && out.unknown.A !== null) out.estimate = B.predict(out.fit, out.unknown.A);
     return out;
   }
 
+  function additionWarnings(x) {
+    var list = [], r = x.addition;
+    if (x.fit && x.fit.n < 3) list.push('Қатені бағалау үшін кемінде 3 ерітінді керек.');
+    if (x.fit && !(x.fit.k > 0)) list.push('Қоспа артқан сайын A өспейді: өлшемдер мен концентрацияларды тексеріңіз.');
+    else if (x.fit && x.fit.n >= 3 && x.fit.r2 < 0.99) list.push('Түзу нашар (R² < 0,99): ерітінділер мен толқын ұзындығын тексеріңіз.');
+    if ((x.used || []).some(function (s) { return s.A > 1.5; })) list.push('A > 1,5: шашыраған жарық нәтижені бұрмалайды, ерітінділерді сұйылтыңыз.');
+    if (r && r.hi < 0) list.push('Кесінді теріс шықты: I₀ мен қараңғы кадр дұрыс таңдалғанын тексеріңіз.');
+    else if (r && r.se !== null && r.lo <= 0) list.push('95 % сенім аралығы нөлді қамтиды: үлгіде аналит бар екені дәлелденбеді.');
+    return list;
+  }
+
   function warnings(x) {
+    if (x.add) return additionWarnings(x);
     var list = [];
     if (x.fit && x.fit.n < 3) list.push('Калибрлеуге кемінде 3 стандарт керек.');
     if (x.fit && x.fit.n >= 3 && x.fit.r2 < 0.99) list.push('Калибрлеу түзуі нашар (R² < 0,99): стандарттар мен толқын ұзындығын тексеріңіз.');
@@ -101,9 +143,10 @@
   }
 
   // қателіктің бірінші мәнді цифрына дейін (екеуі бірдей дәлдікпен)
+  function decimals(se) { return Math.min(6, Math.max(0, -Math.floor(Math.log10(se)))); }
   function withError(c, se) {
     if (!(se > 0)) return Number(c.toPrecision(4)).toString();
-    var d = Math.min(6, Math.max(0, -Math.floor(Math.log10(se))));
+    var d = decimals(se);
     return c.toFixed(d) + ' ± ' + se.toFixed(d);
   }
 
@@ -115,12 +158,27 @@
     box.replaceChildren();
     function line(text, cls) { var p = document.createElement('p'); p.textContent = text; if (cls) p.className = cls; box.append(p); }
     if (!x.ref) { line('Эталон (I₀) таңдаңыз немесе «Демо деректер» түймесін басыңыз.', 'hint'); return; }
-    if (x.wl === null) { line('Кемінде бір стандарт не белгісіз үлгі таңдаңыз.', 'hint'); return; }
+    if (x.wl === null) { line(x.add ? 'Кемінде бір ерітінді өлшемін таңдаңыз.' : 'Кемінде бір стандарт не белгісіз үлгі таңдаңыз.', 'hint'); return; }
     var head = 'λ = ' + x.wl.toFixed(1) + ' нм (±' + x.half + ' нм)';
-    if (!x.fit) { line(head + '. Калибрлеу үшін кемінде 2 стандарттың концентрациясын енгізіңіз.', 'hint'); }
+    var equation = x.fit && 'A = ' + x.fit.k.toPrecision(3) + (x.add ? '·c_қос ' : '·c ') + (x.fit.b < 0 ? '− ' : '+ ') + Math.abs(x.fit.b).toFixed(4) +
+      '; R² = ' + x.fit.r2.toFixed(4) + ' (n = ' + x.fit.n + ').';
+    if (x.add) {
+      if (!x.fit) line(head + '. Түзу үшін қосылған концентрациясы әртүрлі кемінде 2 ерітінді керек.', 'hint');
+      else {
+        line(head + '. Стандартты қоспа: ' + equation);
+        var r = x.addition;
+        if (r && r.hi >= 0) {
+          line('Белгісіз үлгі: c = ' + withError(r.c, r.se) + ' ' + state.unit + (x.factor !== 1 ? ' (сұйылту еселігі ' + x.factor + ' ескерілген)' : ''), 'abs-answer');
+          if (r.se > 0) {
+            var d = decimals(r.se);
+            line('95 % сенім аралығы: ' + r.lo.toFixed(d) + ' … ' + r.hi.toFixed(d) + ' ' + state.unit + ' (t = ' + r.t.toFixed(3) + ', n − 2 = ' + r.df + ').');
+            line('± — түзуді x осіне дейін созудың стандартты қатесі (Bruce & Gill, J. Chem. Educ. 1999); сынаманы дайындау қатесі кірмейді.', 'hint');
+          }
+        }
+      }
+    } else if (!x.fit) { line(head + '. Калибрлеу үшін кемінде 2 стандарттың концентрациясын енгізіңіз.', 'hint'); }
     else {
-      line(head + '. Калибрлеу: A = ' + x.fit.k.toPrecision(3) + '·c ' + (x.fit.b < 0 ? '− ' : '+ ') + Math.abs(x.fit.b).toFixed(4) +
-        '; R² = ' + x.fit.r2.toFixed(4) + ' (n = ' + x.fit.n + ').');
+      line(head + '. Калибрлеу: ' + equation);
       if (x.estimate) line('Белгісіз үлгі: A = ' + x.unknown.A.toFixed(3) + ' → c = ' + withError(x.estimate.c, x.estimate.se) + ' ' + state.unit, 'abs-answer');
       if (x.estimate && x.estimate.se !== null) line('± — калибрлеу нүктелерінің шашырауынан есептелген стандартты қате; сынаманы дайындау қатесі кірмейді.', 'hint');
     }
@@ -207,7 +265,7 @@
       curves.slice().reverse().forEach(function (s) {   // белгісіз бірінші: оның белгісі әрқашан көрінеді
         if (s.A === null || s.A === undefined) return;
         var isUnknown = x.unknown && s === x.unknown;
-        var label = isUnknown ? '?' : Number.isFinite(s.c) ? String(s.c) : '';
+        var label = isUnknown ? '?' : Number.isFinite(s.c) ? (x.add ? '+' : '') + s.c : '';
         var y = ax.Y(s.A) - 3, lx = ax.X(x.wl + Math.max(x.half, 0.5)) + 4;
         if (!label || used.some(function (u) { return Math.abs(u - y) < 11; })) return;
         used.push(y);
@@ -219,11 +277,57 @@
     $('absSpectra').dataset.range = [x0, x1, ax.L, ax.pw].join(',');
   }
 
+  function diamond(ctx, px, py) {
+    ctx.fillStyle = css('--accent'); ctx.strokeStyle = css('--graph-bg'); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px, py - 7); ctx.lineTo(px + 7, py); ctx.lineTo(px, py + 7); ctx.lineTo(px - 7, py); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  function points(ctx, ax, used) {
+    ctx.fillStyle = css('--focus'); ctx.strokeStyle = css('--graph-bg'); ctx.lineWidth = 2;
+    used.forEach(function (s) { ctx.beginPath(); ctx.arc(ax.X(s.c), ax.Y(s.A), 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); });
+  }
+
+  // стандартты қоспа: өлшенген нүктелер бойынша түзу (тұтас) және x осіне дейін созылуы (үзік)
+  function drawAddition(c, x, used) {
+    var f = x.fit, ok = f && f.k > 0 && x.addition && x.addition.hi >= 0;
+    var root = ok ? -f.b / f.k : 0;
+    var cs = used.map(function (s) { return s.c; }), as = used.map(function (s) { return s.A; });
+    // сол жақта қиылысу нүктесінің жазуына орын қалдырылады
+    var x1 = Math.max.apply(null, cs.concat([0])) * 1.12 || 1, x0 = ok ? Math.min(root * 1.6, -0.15 * x1) : 0;
+    var y1 = Math.max.apply(null, as.concat([0.05])) * 1.15, y0 = Math.min(0, Math.min.apply(null, as));
+    var ax = axes(c, x0, x1, y0, y1, 'қосылған c, ' + state.unit, 'A'), ctx = c.ctx;
+    ctx.save(); ctx.beginPath(); ctx.rect(ax.L, ax.T, ax.pw, ax.ph); ctx.clip();
+    ctx.strokeStyle = css('--graph-axis'); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(ax.X(0), ax.T); ctx.lineTo(ax.X(0), ax.T + ax.ph); ctx.stroke();
+    if (f) {
+      var from = Math.max(0, x0);
+      ctx.strokeStyle = css('--focus'); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(ax.X(from), ax.Y(f.k * from + f.b)); ctx.lineTo(ax.X(x1), ax.Y(f.k * x1 + f.b)); ctx.stroke();
+      if (ok) {
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(ax.X(root), ax.Y(0)); ctx.lineTo(ax.X(from), ax.Y(f.k * from + f.b)); ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+    ctx.restore();
+    points(ctx, ax, used);
+    if (!ok) return;
+    var px = ax.X(root), py = ax.Y(0);
+    if (x.addition.se !== null) {
+      var half = x.addition.se / x.factor;   // графиктегі өс — өлшенетін ерітіндінің концентрациясы
+      ctx.strokeStyle = css('--accent'); ctx.lineWidth = 1.6; ctx.beginPath();
+      ctx.moveTo(ax.X(root - half), py); ctx.lineTo(ax.X(root + half), py); ctx.stroke();
+    }
+    diamond(ctx, px, py);
+    ctx.fillStyle = css('--graph-axis'); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText('x = ' + (root < 0 ? '−' : '') + Number(Math.abs(root).toPrecision(3)), Math.max(px - 9, ax.L + 44), py - 2);
+  }
+
   function drawCalibration(x) {
     var c = fit($('absCal'));
     if (!c) return;
     var used = x.used || [];
+    $('absCal').setAttribute('aria-label', x.add ? 'Стандартты қоспа түзуі' : 'Калибрлеу түзуі');
     if (!used.length) return;
+    if (x.add) return drawAddition(c, x, used);
     var cs = used.map(function (s) { return s.c; }), as = used.map(function (s) { return s.A; });
     if (x.estimate) { cs.push(x.estimate.c); as.push(x.unknown.A); }
     var x1 = Math.max.apply(null, cs.concat([0])) * 1.12 || 1, x0 = Math.min(0, Math.min.apply(null, cs));
@@ -235,8 +339,7 @@
       ctx.beginPath(); ctx.moveTo(ax.X(x0), ax.Y(x.fit.k * x0 + x.fit.b)); ctx.lineTo(ax.X(x1), ax.Y(x.fit.k * x1 + x.fit.b)); ctx.stroke();
     }
     ctx.restore();
-    ctx.fillStyle = css('--focus'); ctx.strokeStyle = css('--graph-bg'); ctx.lineWidth = 2;
-    used.forEach(function (s) { ctx.beginPath(); ctx.arc(ax.X(s.c), ax.Y(s.A), 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); });
+    points(ctx, ax, used);
     if (x.estimate) {
       var px = ax.X(x.estimate.c), py = ax.Y(x.unknown.A);
       ctx.strokeStyle = css('--accent'); ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
@@ -245,8 +348,7 @@
         ctx.lineWidth = 1.6; ctx.beginPath();
         ctx.moveTo(ax.X(x.estimate.c - x.estimate.se), py); ctx.lineTo(ax.X(x.estimate.c + x.estimate.se), py); ctx.stroke();
       }
-      ctx.fillStyle = css('--accent'); ctx.strokeStyle = css('--graph-bg'); ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(px, py - 7); ctx.lineTo(px + 7, py); ctx.lineTo(px, py + 7); ctx.lineTo(px - 7, py); ctx.closePath(); ctx.fill(); ctx.stroke();
+      diamond(ctx, px, py);
       // түзу солдан оңға көтеріледі, сондықтан нүктенің сол жақ жоғарысы бос
       ctx.fillStyle = css('--graph-axis'); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
       ctx.fillText('белгісіз', Math.max(px - 8, ax.L + 50), py - 4);
@@ -286,25 +388,36 @@
   }
 
   function exportCSV() {
-    var x = cache, rows = ['role,name,concentration,unit,absorbance,wavelength_nm,band_nm,slope,intercept,r2'];
+    var x = cache, lines = ['role,name,concentration,unit,absorbance,wavelength_nm,band_nm,slope,intercept,r2' + (x.add ? ',std_error,dilution_factor' : '')];
     var q = function (v) { return /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v); };
-    function row(role, name, c, a) {
-      rows.push([role, q(name), c, q(state.unit), a, x.wl.toFixed(2), x.half, x.fit.k.toPrecision(6), x.fit.b.toPrecision(6), x.fit.r2.toFixed(6)].join(','));
+    function row(role, name, c, a, extra) {
+      var cells = [role, q(name), c, q(state.unit), a, x.wl.toFixed(2), x.half, x.fit.k.toPrecision(6), x.fit.b.toPrecision(6), x.fit.r2.toFixed(6)];
+      lines.push(cells.concat(x.add ? extra || ['', ''] : []).join(','));
     }
-    x.used.forEach(function (s) { row('standard', s.record.name, s.c, s.A.toFixed(5)); });
+    x.used.forEach(function (s) { row(x.add ? 'addition' : 'standard', s.record.name, s.c, s.A.toFixed(5)); });
+    var r = x.addition;
+    if (r && r.hi >= 0) row('unknown_by_addition', '', r.c.toPrecision(5), '', [r.se === null ? '' : r.se.toPrecision(3), x.factor]);
     if (x.estimate) row('unknown', x.unknown.record.name, x.estimate.c.toPrecision(5), x.unknown.A.toFixed(5));
-    var url = URL.createObjectURL(new Blob([rows.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));
+    var url = URL.createObjectURL(new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));
     var a = document.createElement('a');
-    a.href = url; a.download = 'absorbance.csv'; document.body.append(a); a.click(); a.remove();
+    a.href = url; a.download = x.add ? 'standard_addition.csv' : 'absorbance.csv'; document.body.append(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
   function loadDemo() {
-    var d = B.demo(P.mulberry32(17));
-    var records_ = [['demo-ref', d.reference], ['demo-dark', d.dark]].concat(d.standards.map(function (s, i) { return ['demo-std-' + i, s.record]; }), [['demo-unknown', d.unknown]]);
-    demoRecords = records_.map(function (pair) { return Object.assign({ id: pair[0] }, pair[1]); });
-    state = Object.assign(emptyState(), { ref: 'demo-ref', dark: 'demo-dark', unknown: 'demo-unknown' });
-    state.standards = d.standards.map(function (s, i) { return { id: 'demo-std-' + i, c: String(s.c) }; });
+    var add = state.method === 'add', d = add ? B.demoAddition(P.mulberry32(5)) : B.demo(P.mulberry32(17));
+    var prefix = add ? 'demo-add-' : 'demo-', items = add ? d.additions : d.standards;
+    var item = function (i) { return prefix + 'std-' + i; };
+    var pairs = [[prefix + 'ref', d.reference], [prefix + 'dark', d.dark]].concat(items.map(function (s, i) { return [item(i), s.record]; }));
+    if (!add) pairs.push(['demo-unknown', d.unknown]);
+    // екінші әдістің демосы мен пайдаланушы жолдары сақталып қалады
+    demoRecords = demoRecords.filter(function (r) { return /^demo-add-/.test(r.id) !== add; })
+      .concat(pairs.map(function (pair) { return Object.assign({ id: pair[0] }, pair[1]); }));
+    var next = Object.assign(emptyState(), { method: state.method, ref: prefix + 'ref', dark: prefix + 'dark' });
+    var filled = items.map(function (s, i) { return { id: item(i), c: String(s.c) }; });
+    if (add) { next.additions = filled; next.standards = state.standards; next.unknown = state.unknown; }
+    else { next.standards = filled; next.unknown = 'demo-unknown'; next.additions = state.additions; }
+    state = next;
     renderSetup();
     update();
   }
@@ -313,10 +426,11 @@
     ['absRef', 'absDark', 'absUnknown'].forEach(function (id) {
       $(id).addEventListener('change', function () { state[{ absRef: 'ref', absDark: 'dark', absUnknown: 'unknown' }[id]] = this.value; update(); });
     });
-    ['absWl', 'absBand', 'absUnit'].forEach(function (id) {
-      $(id).addEventListener('change', function () { state[{ absWl: 'wl', absBand: 'band', absUnit: 'unit' }[id]] = this.value; update(); });
+    ['absWl', 'absBand', 'absUnit', 'absFactor'].forEach(function (id) {
+      $(id).addEventListener('change', function () { state[{ absWl: 'wl', absBand: 'band', absUnit: 'unit', absFactor: 'factor' }[id]] = this.value; update(); });
     });
-    $('absAdd').addEventListener('click', function () { state.standards.push({ id: '', c: '' }); renderSetup(); update(); });
+    $('absMethod').addEventListener('change', function () { state.method = this.value === 'add' ? 'add' : 'calib'; renderSetup(); update(); });
+    $('absAdd').addEventListener('click', function () { rows().push({ id: '', c: '' }); renderSetup(); update(); });
     $('absDemo').addEventListener('click', loadDemo);
     $('absCsv').addEventListener('click', exportCSV);
     $('absSpectra').addEventListener('pointermove', hover);

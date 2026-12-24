@@ -1,5 +1,6 @@
 /* Жұтылу өлшеу (Бер–Ламберт): A = −lg((I − D)/(I₀ − D)), I₀ — таза еріткіш, D — қараңғы кадр.
-   Калибрлеу: концентрациясы белгілі үлгілер бойынша A = k·c + b (ең кіші квадраттар), белгісіз c = (A − b)/k. */
+   Калибрлеу: концентрациясы белгілі үлгілер бойынша A = k·c + b (ең кіші квадраттар), белгісіз c = (A − b)/k.
+   Стандартты қоспа: үлгіге белгілі c_қос қосылған ерітінділер бойынша A = k·c_қос + b, белгісіз c = b/k. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else { root.SL = root.SL || {}; root.SL.absorbance = factory(); }
@@ -7,6 +8,11 @@
   'use strict';
 
   var MIN_REFERENCE = 0.05;   // эталон сигналы ең үлкеннің осы бөлігінен аз болса, A есептелмейді
+
+  // Студент үлестірімінің екі жақты 95 % квантильдері, еркіндік дәрежесі 1…30
+  var T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131,
+    2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042];
+  function t95(df) { return df >= 1 ? T95[Math.min(df, T95.length) - 1] : null; }
 
   // wl өсу ретімен; аралықтан тыс — NaN
   function interp(wl, y, x) {
@@ -81,23 +87,40 @@
     return { c: c, se: se };
   }
 
-  // демо: синтетикалық бояғыш (жұтылу жолағы 525 нм, k = 0,03 л/мг), жарық көзі мен шу қосылған
-  function demo(rng) {
+  // Стандартты қоспа: c = b/k (түзудің x осімен қиылысуы, таңбасы кері), factor — сұйылту еселігі.
+  // Стандартты қате экстраполяцияға арналған формуламен (көлбеу мен кесіндінің ковариациясын ескереді):
+  // s_c² = (s²/k²)·(1/n + ȳ²/(k²·Σ(x − x̄)²)) — Bruce G.R., Gill P.S., J. Chem. Educ. 76 (1999) 805, (13)-теңдеу.
+  function addition(fit, factor) {
+    if (!fit || !(fit.k > 0)) return null;
+    var f = factor > 0 ? factor : 1, out = { c: fit.b / fit.k * f, se: null, t: null, df: fit.n - 2 };
+    if (fit.s !== null) {
+      out.se = fit.s / fit.k * Math.sqrt(1 / fit.n + fit.abar * fit.abar / (fit.k * fit.k * fit.sxx)) * f;
+      out.t = t95(out.df);
+    }
+    return out;
+  }
+
+  // синтетикалық бояғыш (жұтылу жолағы 525 нм, k л/мг), жарық көзі мен шу қосылған кадрлар
+  function demoFrame(rng, k) {
     var wl = [], lamp = [], i;
     for (i = 0; i <= 740; i++) {
       var x = 380 + i * 0.5;
       wl.push(x);
       lamp.push(0.75 * Math.exp(-Math.pow((x - 455) / 28, 2)) + 0.6 * Math.exp(-Math.pow((x - 570) / 85, 2)) + 0.03);
     }
-    function frame(name, c) {
+    return function (name, c) {
       return {
         name: name, wavelengths: wl,
         intensity: wl.map(function (x, i) {
-          var A = c === null ? Infinity : 0.03 * c * Math.exp(-0.5 * Math.pow((x - 525) / 32, 2));
+          var A = c === null ? Infinity : k * c * Math.exp(-0.5 * Math.pow((x - 525) / 32, 2));
           return 0.012 + lamp[i] * Math.pow(10, -A) + 0.003 * (rng() - 0.5);
         })
       };
-    }
+    };
+  }
+
+  function demo(rng) {
+    var frame = demoFrame(rng, 0.03);
     return {
       reference: frame('Демо: еріткіш (I₀)', 0),
       dark: frame('Демо: қараңғы (D)', null),
@@ -106,5 +129,16 @@
     };
   }
 
-  return { interp: interp, absorbance: absorbance, bandMean: bandMean, bestWavelength: bestWavelength, linearFit: linearFit, predict: predict, demo: demo };
+  // матрица бояғыштың жұтылу коэффициентін төмендетеді (k = 0,024): үлгіде 12 мг/л, оған белгілі мөлшер қосылады
+  function demoAddition(rng) {
+    var frame = demoFrame(rng, 0.024);
+    return {
+      reference: frame('Демо қоспа: еріткіш (I₀)', 0),
+      dark: frame('Демо қоспа: қараңғы (D)', null),
+      additions: [0, 5, 10, 15, 20].map(function (c) { return { record: frame('Демо қоспа: үлгі + ' + c + ' мг/л', 12 + c), c: c }; })
+    };
+  }
+
+  return { interp: interp, absorbance: absorbance, bandMean: bandMean, bestWavelength: bestWavelength, linearFit: linearFit, predict: predict,
+    addition: addition, t95: t95, demo: demo, demoAddition: demoAddition };
 });

@@ -462,17 +462,19 @@
       <header><h2 id="h-absorb">Жұтылу өлшеу (Бер–Ламберт)</h2><span class="hint grow">A = −lg((I − D)/(I₀ − D))</span>
         <button class="btn small" id="absDemo" type="button">Демо деректер</button></header>
       <div class="body">
-        <p class="hint">Таза еріткішті (I₀) және концентрациясы белгілі 3–5 үлгіні камерадан не CSV-ден өлшеулер тарихына сақтап, төменде таңдаңыз. Камераның экспозициясы мен ақ балансы барлық өлшеуде бірдей болуы керек.</p>
+        <p class="hint" id="absHint"></p>
         <div class="abs-setup">
+          <label class="field">Әдіс <select id="absMethod"><option value="calib">Калибрлеу түзуі</option><option value="add">Стандартты қоспа</option></select></label>
           <label class="field">Эталон I₀ <select id="absRef"></select></label>
           <label class="field">Қараңғы кадр D <select id="absDark"></select></label>
           <label class="field">Толқын, нм (бос болса авто) <input id="absWl" type="number" min="200" max="900" step="0.1"></label>
           <label class="field">Орташалау ±, нм <input id="absBand" type="number" min="0" max="50" step="1"></label>
           <label class="field">Концентрация бірлігі <input id="absUnit" type="text" maxlength="20"></label>
+          <label class="field" id="absFactorField" hidden>Сұйылту еселігі <input id="absFactor" type="number" min="0" step="any"></label>
         </div>
-        <div class="table-wrap"><table class="lines" id="absTable"><thead><tr><th>Стандарт өлшемі</th><th>Концентрация</th><th>A</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="table-wrap"><table class="lines" id="absTable"><thead><tr><th id="absColRecord">Стандарт өлшемі</th><th id="absColConc">Концентрация</th><th>A</th><th></th></tr></thead><tbody></tbody></table></div>
         <div class="row abs-row"><button class="btn small" id="absAdd" type="button">+ Стандарт</button>
-          <label class="field">Белгісіз үлгі <select id="absUnknown"></select></label></div>
+          <label class="field" id="absUnknownField">Белгісіз үлгі <select id="absUnknown"></select></label></div>
         <div id="absResult" role="status"></div>
         <div class="abs-graphs">
           <figure><canvas id="absSpectra" role="img" aria-label="Стандарттар мен белгісіз үлгінің жұтылу спектрлері"></canvas><figcaption class="hint" id="absReadout"></figcaption></figure>
@@ -493,7 +495,7 @@
     <h3>Камера</h3>
     <p>Суретті таңдаңыз, фото түсіріңіз немесе камераны қосыңыз. Флуоресцентті шаммен автокалибровка жасаңыз (немесе екі белгілі сызық бойынша қолмен), содан кейін алынған спектрді өлшеулерге ашыңыз.</p>
     <h3>Өлшеулер</h3>
-    <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
+    <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі: калибрлеу түзуімен немесе матрица кедергі келтірсе стандартты қоспа әдісімен. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
     <h3>Анықтамалық және тест</h3>
     <p>Периодтық кестеден элементті таңдаңыз немесе сызықтарды толқын ұзындығы бойынша іздеңіз. Тестте жауапты 1–4 пернелерімен таңдап, Enter арқылы келесі сұраққа өтуге болады.</p>
     <h3>Офлайн және деректер</h3>
