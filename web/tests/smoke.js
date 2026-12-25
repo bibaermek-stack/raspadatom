@@ -101,6 +101,16 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     check(fromRef === 'Na I|true', name + ': анықтамалықтан зертханаға өтпеді: ' + fromRef);
     await page.click('#labZoomReset');
 
+    // бекітіп салыстыру: үзік сызық шығады, үлгі ауысса да қалады, екінші басуда алынады
+    const graph = () => page.evaluate(() => document.querySelector('#graph').toDataURL());
+    const unpinned = await graph();
+    await page.click('#labPin');
+    check(await graph() !== unpinned && await page.isVisible('#pinNote'), name + ': бекітілген сызық шықпады');
+    await page.click('#presets .chip >> nth=0');
+    check(/бекітілген: Na I · T = \d+ K · ені [\d.]+ нм/.test(await page.textContent('#pinNote')), name + ': бекіту жазуы дұрыс емес');
+    await page.click('#labPin');
+    check(await page.isHidden('#pinNote') && (await page.textContent('#labPin')) === 'Бекіту', name + ': бекіту алынбады');
+
     // тест: дұрыс жауап ұпай қосады, келесі сұрақ шығады; #quiz сілтемесі бірден ашылады
     await page.goto('file://' + file + '#quiz');
     await page.waitForTimeout(500);
@@ -220,6 +230,14 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       await page.waitForFunction(() => /зертхана моделімен.*Сызықтармен қолдау тапқан түрлер:.*Ca II/.test(document.querySelector('#measurementAnalysis').textContent));
       await page.selectOption('#measurementCompare', saved);
       assert.match(await page.textContent('#measurementSummary'), /Үзік сызық.*Лаборатория үлгісі/);
+      // шаблонмен ыдырату: модельсіз екінші пікір және графикте қабаттасу
+      await page.click('#nnlsRun');
+      await page.waitForFunction(() => /NNLS тапқан түрлер:.*Ca II/.test(document.querySelector('#measurementNnls').textContent), null, { timeout: 60000 });
+      assert.match(await page.textContent('#measurementNnls'), /T = \d+ K.*Fe I/);
+      const overlayed = await page.evaluate(() => document.querySelector('#measurementGraph').toDataURL());
+      await page.uncheck('#measurementNnls input[type=checkbox]');
+      check(await page.evaluate(() => document.querySelector('#measurementGraph').toDataURL()) !== overlayed, 'NNLS қисығы графикте жоқ');
+      await page.check('#measurementNnls input[type=checkbox]');
       // өңдеу: фон, тегістеу, шыңдар кестесі, CSV және үміткерден зертханаға өту
       await page.check('#measurementBaseline');
       await page.selectOption('#measurementSmooth', '9');
@@ -283,10 +301,47 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
       assert.equal((await page.inputValue('#measurementName')).split('(калибрленген)').length, 2);
       await page.click('.wavecal-saved button:has-text("Өшіру")');
       assert.equal(await page.locator('.wavecal-saved').count(), 0);
+      // бірнеше CSV: тарихқа сақталып, жиынтық кестеде талданады
+      const line = (name, sel) => ({ name, mimeType: 'text/csv', buffer: Buffer.from('wavelength_nm,intensity\n' +
+        Array.from(PH.emissionClean(sel, 8000, 1.2, 0.5, 0).clean, (v, i) => PH.indexToWl(i) + ',' + v).join('\n')) });
+      const before = await page.locator('#measurementHistory option').count();
+      await page.locator('#measurementFile').setInputFiles([
+        line('sodium.csv', [{ sp: byName['Na I'], conc: 1 }]), line('hydrogen.csv', [{ sp: byName['H I'], conc: 1 }]),
+        { name: 'broken.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') }
+      ]);
+      await page.waitForFunction(() => /^2 файл тарихқа сақталды\. Сақталмады: broken\.csv/.test(document.querySelector('#measurementStatus').textContent));
+      assert.equal(await page.locator('#measurementHistory option').count(), before + 2);
+      await page.waitForFunction(() => document.querySelectorAll('.sum-table tbody tr').length > 1 &&
+        !/Талдау/.test(document.querySelector('#sumBody .row .hint').textContent), null, { timeout: 60000 });
+      assert.match(await page.textContent('.sum-table tbody tr:has-text("sodium")'), /Na I/);
+      assert.match(await page.textContent('.sum-table tbody tr:has-text("hydrogen")'), /656\.\d\d.*H I/);
+      await page.check('.sum-table tbody tr:has-text("sodium") input');
+      await page.check('.sum-table tbody tr:has-text("hydrogen") input');
+      await page.click('#sumAverage');
+      assert.match(await page.inputValue('#measurementName'), /^Орташа \(2\): /);
+      const sumDownload = page.waitForEvent('download');
+      await page.click('#sumCsv');
+      assert.match(fs.readFileSync(await (await sumDownload).path(), 'utf8'), /^name,created_at,source,min_nm,max_nm,points,peaks,strongest_peak_nm,species\r\n/);
+      // A − B: ашық өлшемнен салыстырылатыны алынады
+      await page.click('.sum-table .sum-name:has-text("sodium")');
+      await page.selectOption('#measurementCompare', { label: 'hydrogen' });
+      await page.selectOption('#measurementOp', 'sub');
+      await page.click('#measurementApply');
+      assert.equal(await page.inputValue('#measurementName'), 'sodium − hydrogen');
+      assert.match(await page.textContent('#measurementStatus'), /^Нәтиже ашылды: 2048 нүкте/);
+      const overSum = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(overSum <= 1, name + ': жиынтық кесте: көлденең скролл ' + overSum + 'px');
     } else {
       await page.click('#labCapture');
       await page.check('#measurementBaseline');
       check(await page.locator('#measurementPeaks .peaks tbody tr').count() > 0, name + ': шыңдар кестесі бос');
+      await page.click('#nnlsRun');
+      await page.waitForSelector('#measurementNnls .nnls-result li', { timeout: 60000 });
+      await page.click('#measurementSave');
+      await page.click('#sumShow');
+      await page.waitForFunction(() => document.querySelector('.sum-table tbody tr') && !/Талдау/.test(document.querySelector('#sumBody .row .hint').textContent), null, { timeout: 60000 });
+      const overSum = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(overSum <= 1, name + ': жиынтық кесте: көлденең скролл ' + overSum + 'px');
       const overPeaks = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(overPeaks <= 1, name + ': шыңдар: көлденең скролл ' + overPeaks + 'px');
       await page.click('#measurementPeaks .wavecal summary');
@@ -298,6 +353,7 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     await page.click('[data-view=measure]');
     await page.click('#absDemo');
     check(/c = 1[67]\.\d+ ± 0\.\d+ мг\/л/.test(await page.textContent('#absResult')), name + ': жұтылу: демо концентрациясы табылмады');
+    check(/DL = 3,3σ\/S ≈ [\d.]+ мг\/л, сандық анықтау шегі QL = 10σ\/S ≈ [\d.]+ мг\/л/.test(await page.textContent('#absResult')), name + ': жұтылу: DL/QL жоқ');
     if (name === 'desktop') {
       const absCsv = page.waitForEvent('download');
       await page.click('#absCsv');
@@ -310,6 +366,7 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     await page.click('#absDemo');
     const added = await page.textContent('#absResult');
     check(/c = 1[12]\.\d+ ± 0\.\d+ мг\/л/.test(added) && added.includes('95 % сенім аралығы'), name + ': стандартты қоспа: нәтиже жоқ (' + added + ')');
+    check(added.includes('DL = 3,3σ/S') && !added.includes('төмен:'), name + ': стандартты қоспа: DL/QL жоқ');
     check(await page.isHidden('#absUnknownField') && await page.isVisible('#absFactorField'), name + ': стандартты қоспа: өрістер');
     await page.fill('#absFactor', '5');
     await page.locator('#absFactor').blur();

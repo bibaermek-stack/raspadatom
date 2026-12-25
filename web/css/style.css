@@ -276,6 +276,8 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
 .readout { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; min-height: 20px; font-size: 12.5px; color: var(--muted); }
 .readout b { color: var(--fg); font-weight: 600; }
 .graph-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+#labPin[aria-pressed="true"] { border-color: var(--focus); color: var(--focus); }
+.pin-note { margin: 6px 0 0; border-left: 3px dashed var(--focus); padding-left: 8px; }
 #graph, #strip, #camGraph { touch-action: pan-y; }
 .badge-mystery { color: var(--accent); font-weight: 600; }
 
@@ -460,6 +462,24 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 .lab-msg { margin: 4px 0 0; font-size: 13px; min-height: 1em; }
 .lab-msg.ok { color: var(--good); }
 .lab-msg.bad { color: var(--bad); }
+
+/* ---------- өлшеу амалдары мен жиынтық кесте ---------- */
+.ops-box { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.ops-box h3 { margin: 0; font-size: 13px; }
+.ops-box p { margin: 0; }
+.sum-panel { grid-column: 1 / -1; }
+.sum-panel .row { margin-top: 8px; }
+/* телефонда тар бағандар: таңдау, атауы, ең күшті шың, түрлер */
+@media (max-width: 560px) { .sum-table th:nth-child(3), .sum-table td:nth-child(3), .sum-table th:nth-child(4), .sum-table td:nth-child(4), .sum-table th:nth-child(5), .sum-table td:nth-child(5) { display: none; } table.sum-table th, table.sum-table td { white-space: normal; padding-left: 6px; padding-right: 6px; } }
+.sum-table tr { cursor: auto; }
+.sum-table td { vertical-align: middle; }
+.sum-name { background: none; border: 0; padding: 4px 0; color: var(--focus); font: inherit; text-align: left; cursor: pointer; text-decoration: underline; }
+
+/* ---------- шаблонмен ыдырату ---------- */
+.nnls-box { margin-top: 10px; }
+.nnls-result ul { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+.nnls-table { max-width: 480px; margin: 6px 0; }
+.nnls-table tr { cursor: auto; }
 
 /* ---------- жұмыс кезеңі ---------- */
 .mystery-banner {

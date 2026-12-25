@@ -42,7 +42,7 @@
     mode: 'emission', range: 'full', scale: 'lin', scene: 'atom',
     sel: [{ name: 'H I', conc: 1 }],
     T: 9000, fwhm: 1.2, eta: 0.5, noise: 0.01, shift: 0, tau: 3, exposure: 1.4, seed: 11,
-    tr: null, mystery: null, ai: null, hover: null, zoom: null, aiToken: 0, aiRange: null
+    tr: null, mystery: null, ai: null, hover: null, zoom: null, aiToken: 0, aiRange: null, pin: null
   };
   var cache = { spec: new Float32Array(P.N), clean: null, strengths: [], obs: null };
   var refLines = [];
@@ -210,6 +210,12 @@
     ctx.beginPath();
     for (i = i0; i <= i1; i++) { var xx = X(P.indexToWl(i)), yy = Y(cache.spec[i]); if (i === i0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); }
     ctx.strokeStyle = th.curve; ctx.lineWidth = 1.2; ctx.stroke();
+    if (state.pin) {   // бекітілген спектр: өз максимумына нормаланып, үзік сызықпен салынады
+      var pinned = gmax / maxIn(state.pin.clean, v[0], v[1]);
+      ctx.beginPath();
+      for (i = i0; i <= i1; i++) { var px = X(P.indexToWl(i)), py = Y(state.pin.spec[i] * pinned); if (i === i0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.strokeStyle = css('--focus'); ctx.lineWidth = 1.3; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+    }
 
     // анықтамалық сызықтар: төменгі штрихкод + ең күштілерінің атаулары
     refLines.forEach(function (l) {
@@ -457,6 +463,21 @@
   }
 
   function fmtT(v) { return Math.round(v) + ' K'; }
+  // бекіту: қазіргі спектр мен баптаулары сақталады, параметр өзгерткенде екеуі қатар көрінеді
+  function pinLabel() {
+    if (state.mystery) return 'Белгісіз қоспа';   // жасырын параметрлер ашылмайды
+    return sampleTitle() + ' · ені ' + state.fwhm.toFixed(2) + ' нм · η ' + state.eta.toFixed(2) + ' · шу ' + state.noise.toFixed(4) +
+      (state.shift ? ' · жылжу ' + state.shift.toFixed(2) + ' нм' : '') + (state.mode === 'absorption' ? ' · τ ' + state.tau.toFixed(1) : '');
+  }
+  function togglePin() {
+    state.pin = state.pin ? null : { spec: Float32Array.from(cache.spec), clean: Float64Array.from(cache.obs), label: pinLabel() };
+    var b = $('#labPin'), note = $('#pinNote');
+    b.setAttribute('aria-pressed', state.pin ? 'true' : 'false');
+    b.textContent = state.pin ? 'Бекітуді алу' : 'Бекіту';
+    note.hidden = !state.pin;
+    note.textContent = state.pin ? 'Үзік сызық — бекітілген: ' + state.pin.label + '. Параметрді не үлгіні өзгертіп, айырмасын көріңіз.' : '';
+    drawGraph();
+  }
   function syncControls() {
     var my = !!state.mystery, par = state;
     $$('#speciesGrid .sp').forEach(function (b) { b.setAttribute('aria-pressed', state.sel.some(function (s) { return s.name === b.dataset.n; }) ? 'true' : 'false'); });
@@ -623,6 +644,7 @@
         function () { return token === state.aiToken; });
     });
     $('#labPng').addEventListener('click', exportPng);
+    $('#labPin').addEventListener('click', togglePin);
     window.addEventListener('hashchange', function () { if (applyLink(location.hash)) { refreshAll(); setZoom(null); } });
     $('#labCapture').addEventListener('click', function () {
       var spectrum = cache.spec;
@@ -663,7 +685,8 @@
         var ro = $('#readout');
         if (wl == null) { state.hover = null; ro.innerHTML = ''; redrawSoon(); return; }
         var c = candidatesAt(wl), s = specAt(wl);
-        var h = '<span>λ = <b class="num">' + wl.toFixed(2) + ' нм</b></span><span>I = <b class="num">' + s.toFixed(3) + '</b></span><span>hν = <b class="num">' + (P.HC / wl).toFixed(3) + ' эВ</b></span>';
+        var h = '<span>λ = <b class="num">' + wl.toFixed(2) + ' нм</b></span><span>I = <b class="num">' + s.toFixed(3) + '</b></span>' +
+          (state.pin ? '<span>бекітілген I = <b class="num">' + specAt(wl, state.pin.spec).toFixed(3) + '</b></span>' : '') + '<span>hν = <b class="num">' + (P.HC / wl).toFixed(3) + ' эВ</b></span>';
         if (c.length) h += '<span>Жақын: ' + c.map(function (q) { return '<b>' + sname(q.sp) + ' ' + q.sp.wl[q.i].toFixed(2) + '</b>'; }).join(', ') + '</span>';
         ro.innerHTML = h; redrawSoon();
       };
@@ -728,7 +751,7 @@
     var c = out.getContext('2d');
     c.fillStyle = css('--graph-bg'); c.fillRect(0, 0, out.width, out.height);
     c.fillStyle = css('--fg'); c.textBaseline = 'middle'; c.font = '600 ' + Math.round(13 * k) + 'px Inter, system-ui, sans-serif';
-    c.fillText(sampleTitle() + ' · Спектр зертханасы', 10 * k, head / 2);
+    c.fillText(sampleTitle() + ' · Спектр зертханасы' + (state.pin ? ' · үзік сызық: ' + state.pin.label : ''), 10 * k, head / 2, out.width - 20 * k);
     c.drawImage(s, 0, head, g.width, stripH);
     c.drawImage(g, 0, head + stripH);
     out.toBlob(function (blob) { if (blob) download(blob, 'spektr.png'); }, 'image/png');

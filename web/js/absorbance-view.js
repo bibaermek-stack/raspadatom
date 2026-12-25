@@ -150,6 +150,18 @@
     return c.toFixed(d) + ' ± ' + se.toFixed(d);
   }
 
+  // DL/QL және белгісіз концентрацияның олардан төмен болуы туралы ескерту
+  function limitLines(line, x, c) {
+    var lim = B.limits(x.fit, x.add ? x.factor : 1);
+    if (!lim) return;
+    var fmt = function (v) { return Number(v.toPrecision(2)).toString(); };
+    line('Анықтау шегі DL = 3,3σ/S ≈ ' + fmt(lim.dl) + ' ' + state.unit + ', сандық анықтау шегі QL = 10σ/S ≈ ' + fmt(lim.ql) + ' ' + state.unit + '.');
+    line('ICH Q2(R2): σ — түзуден қалдық стандартты ауытқу, S — көлбеу. Бағалау DL/QL маңындағы стандарттармен құрылған түзуге ' +
+      'сүйенуі керек, әрі өлшеумен расталуы тиіс.', 'hint');
+    if (c !== null && c < lim.dl) line('Белгісіз концентрация DL-ден төмен: аналит сенімді анықталмады.', 'hint warn-text');
+    else if (c !== null && c < lim.ql) line('Белгісіз концентрация QL-ден төмен: оның сандық мәні сенімді емес.', 'hint warn-text');
+  }
+
   function renderResult(x) {
     var cells = document.querySelectorAll('#absTable .abs-a');
     Array.prototype.forEach.call(cells, function (c) { c.textContent = '—'; });
@@ -175,12 +187,14 @@
             line('± — түзуді x осіне дейін созудың стандартты қатесі (Bruce & Gill, J. Chem. Educ. 1999); сынаманы дайындау қатесі кірмейді.', 'hint');
           }
         }
+        limitLines(line, x, r && r.hi >= 0 ? r.c : null);
       }
     } else if (!x.fit) { line(head + '. Калибрлеу үшін кемінде 2 стандарттың концентрациясын енгізіңіз.', 'hint'); }
     else {
       line(head + '. Калибрлеу: ' + equation);
       if (x.estimate) line('Белгісіз үлгі: A = ' + x.unknown.A.toFixed(3) + ' → c = ' + withError(x.estimate.c, x.estimate.se) + ' ' + state.unit, 'abs-answer');
       if (x.estimate && x.estimate.se !== null) line('± — калибрлеу нүктелерінің шашырауынан есептелген стандартты қате; сынаманы дайындау қатесі кірмейді.', 'hint');
+      limitLines(line, x, x.estimate ? x.estimate.c : null);
     }
     warnings(x).forEach(function (w) { line(w, 'hint warn-text'); });
   }

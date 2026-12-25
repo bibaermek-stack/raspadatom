@@ -100,6 +100,14 @@
     return out;
   }
 
+  // Анықтау және сандық анықтау шектері, ICH Q2(R2) §3.2.3.3: DL = 3,3σ/S, QL = 10σ/S;
+  // σ — түзудің қалдық стандартты ауытқуы, S — көлбеу. factor — сұйылту еселігі (бастапқы сынамаға келтіру).
+  function limits(fit, factor) {
+    if (!fit || !(fit.k > 0) || !(fit.s > 0)) return null;
+    var f = factor > 0 ? factor : 1;
+    return { dl: 3.3 * fit.s / fit.k * f, ql: 10 * fit.s / fit.k * f };
+  }
+
   // синтетикалық бояғыш (жұтылу жолағы 525 нм, k л/мг), жарық көзі мен шу қосылған кадрлар
   function demoFrame(rng, k) {
     var wl = [], lamp = [], i;
@@ -140,5 +148,5 @@
   }
 
   return { interp: interp, absorbance: absorbance, bandMean: bandMean, bestWavelength: bestWavelength, linearFit: linearFit, predict: predict,
-    addition: addition, t95: t95, demo: demo, demoAddition: demoAddition };
+    addition: addition, limits: limits, t95: t95, demo: demo, demoAddition: demoAddition };
 });

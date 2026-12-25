@@ -108,10 +108,12 @@
           <div class="graph-tools" aria-label="Спектр графигін басқару" role="group">
             <button class="btn small" id="labZoomIn" type="button" aria-label="Спектр графигін үлкейту">Үлкейту</button>
             <button class="btn small" id="labZoomReset" type="button" disabled>Толық аралық</button>
+            <button class="btn small" id="labPin" type="button" aria-pressed="false" title="Осы спектрді графикте үзік сызық етіп қалдырып, басқасымен салыстыру">Бекіту</button>
             <button class="btn small" id="labCapture" type="button">Өлшеулерге ашу</button>
             <button class="btn small" id="labShare" type="button">Сілтеме</button>
             <button class="btn small" id="labPng" type="button">PNG</button>
           </div>
+          <p class="hint pin-note" id="pinNote" role="status" hidden></p>
           <div class="share-box" id="shareBox" hidden>
             <input id="shareUrl" type="text" readonly aria-label="Бөлісу сілтемесі">
             <span class="hint" id="shareMsg" role="status"></span>
@@ -512,7 +514,7 @@
           </label>
           <div class="row">
             <label class="btn small" for="measurementFile">CSV импорттау</label>
-            <input id="measurementFile" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" class="visually-hidden">
+            <input id="measurementFile" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" class="visually-hidden" multiple>
             <button id="measurementSave" class="btn small primary" type="button" disabled>Тарихқа сақтау</button>
             <button id="measurementExport" class="btn small" type="button" disabled>CSV жүктеу</button>
             <button id="measurementReport" class="btn small" type="button" disabled title="Графигі мен кестелері бар есепті басып шығару немесе PDF етіп сақтау">Есеп (PDF)</button>
@@ -539,6 +541,7 @@
         <canvas id="measurementGraph" role="img" aria-label="Таңдалған спектр мен салыстыру спектрінің графигі" aria-describedby="measurementSummary"></canvas>
         <div id="measurementPeaks"></div>
         <div id="measurementAnalysis" aria-live="polite"></div>
+        <div id="measurementNnls"></div>
       </div>
     </section>
     <section class="panel" aria-labelledby="h-history">
@@ -554,8 +557,26 @@
         <label class="field" for="measurementCompare">Салыстырылатын өлшеу
           <select id="measurementCompare"><option value="">Салыстыру өшірулі</option></select>
         </label>
+        <div class="ops-box" role="group" aria-labelledby="h-ops">
+          <h3 id="h-ops">Амалдар</h3>
+          <p class="hint">A — ашық өлшем, B — салыстырылатын өлшем. Нәтиже жаңа (сақталмаған) өлшем болып ашылады.</p>
+          <label class="field" for="measurementOp">Амал
+            <select id="measurementOp">
+              <option value="sub">A − B (айырма)</option>
+              <option value="div">A / B (қатынас)</option>
+              <option value="avg">(A + B) / 2 (орташа)</option>
+            </select>
+          </label>
+          <label class="hint check"><input id="measurementNorm" type="checkbox"> Алдымен әрқайсысын max = 1-ге нормалау</label>
+          <button id="measurementApply" class="btn small" type="button" disabled>Есептеу</button>
+        </div>
         <p class="hint">Тарих осы браузерде сақталады. Графикте әр спектр өз қарқындылығының ең үлкен абсолют мәніне бөлінеді.</p>
       </div>
+    </section>
+    <section class="panel sum-panel" aria-labelledby="h-sum">
+      <header><h2 id="h-sum">Өлшемдер кестесі</h2><span class="hint grow">сақталған өлшемдерді салыстыру, орташалау</span>
+        <button class="btn small" id="sumShow" type="button" aria-expanded="false">Кестені көрсету</button></header>
+      <div class="body" id="sumBody" hidden></div>
     </section>
     <section class="panel absorb-panel" aria-labelledby="h-absorb">
       <header><h2 id="h-absorb">Жұтылу өлшеу (Бер–Ламберт)</h2><span class="hint grow">A = −lg((I − D)/(I₀ − D))</span>
@@ -589,12 +610,12 @@
   <div class="help-head"><h2 id="helpTitle">Нұсқаулық</h2><form method="dialog"><button class="btn small">Жабу</button></form></div>
   <div class="help-body">
     <h3>Зертхана</h3>
-    <p>Ең көбі үш түрді таңдаңыз немесе дайын мысалды басыңыз; «Белгісіз қоспа» құрамды жасырады. Сәулелену мен жұтылу режимі бар. Графиктегі шыңды басқанда сәйкес ауысу 3D атомда көрсетіледі. «Өлшеулерге ашу», «Сілтеме», «PNG» түймелері спектрді сақтауға және бөлісуге арналған.</p>
+    <p>Ең көбі үш түрді таңдаңыз немесе дайын мысалды басыңыз; «Белгісіз қоспа» құрамды жасырады. Сәулелену мен жұтылу режимі бар. Графиктегі шыңды басқанда сәйкес ауысу 3D атомда көрсетіледі. «Бекіту» ағымдағы спектрді үзік сызық етіп қалдырады: T, ажыратымдылық не үлгіні өзгертіп салыстыруға болады. «Өлшеулерге ашу», «Сілтеме», «PNG» түймелері спектрді сақтауға және бөлісуге арналған.</p>
     <p>ЖИ панеліндегі «?» модель қай шыңдарға сүйенгенін көрсетеді, «Шуға сезімталдық» шу өзгергенде ықтималдықтың қаншаға ауытқитынын есептейді.</p>
     <h3>Камера</h3>
     <p>Суретті таңдаңыз, фото түсіріңіз немесе камераны қосыңыз. Флуоресцентті шаммен автокалибровка жасаңыз (немесе екі белгілі сызық бойынша қолмен), содан кейін алынған спектрді өлшеулерге ашыңыз.</p>
     <h3>Өлшеулер</h3>
-    <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі: калибрлеу түзуімен немесе матрица кедергі келтірсе стандартты қоспа әдісімен. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
+    <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі: калибрлеу түзуімен немесе матрица кедергі келтірсе стандартты қоспа әдісімен. Калибрлеу нәтижесінде анықтау шегі DL және сандық анықтау шегі QL көрсетіледі. Өлшеулер тарихта салыстырылады; «Амалдар» A − B, A / B және орташа есептейді, «Өлшемдер кестесі» бірнеше файлды қатар көрсетеді. «Шаблонмен ыдырату (NNLS)» ЖИ-ден тәуелсіз екінші пікір береді. «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
     <h3>Анықтамалық және тест</h3>
     <p>Периодтық кестеден элементті таңдаңыз немесе сызықтарды толқын ұзындығы бойынша іздеңіз. Тестте жауапты 1–4 пернелерімен таңдап, Enter арқылы келесі сұраққа өтуге болады.</p>
     <h3>Жұмыстар</h3>
@@ -643,6 +664,10 @@
 <script src="js/wavecal-view.js"></script>
 <script src="js/help.js"></script>
 <script src="js/pwa.js"></script>
+<script src="js/nnls.js"></script>
+<script src="js/nnls-view.js"></script>
+<script src="js/spectrum-ops.js"></script>
+<script src="js/summary-view.js"></script>
 <script src="js/measurement-panel.js"></script>
 <script src="js/absorbance.js"></script>
 <script src="js/absorbance-view.js"></script>

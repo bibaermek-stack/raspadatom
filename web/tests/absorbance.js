@@ -92,3 +92,17 @@ test('Standard addition handles the matrix effect that external calibration miss
   assert.equal(B.addition(B.linearFit([0, 1, 2], [0.3, 0.2, 0.1]), 1), null);
   assert.equal(B.addition(B.linearFit([0, 1], [0.1, 0.2]), 1).se, null);
 });
+
+test('Detection and quantification limits (ICH Q2(R2): 3.3σ/S and 10σ/S)', () => {
+  const fit = B.linearFit([0, 1, 2, 3], [0.01, 0.09, 0.21, 0.29]);
+  close(fit.k, 0.096, 1e-12);
+  close(fit.s, Math.sqrt(0.00016), 1e-12);
+  const lim = B.limits(fit);
+  close(lim.dl, 3.3 * Math.sqrt(0.00016) / 0.096, 1e-12);
+  close(lim.ql, 10 * Math.sqrt(0.00016) / 0.096, 1e-12);
+  close(B.limits(fit, 5).dl, 5 * lim.dl, 1e-12);
+  // қалдық шашырау бағаланбайтын (n = 2 не дәл түзу) не көлбеу теріс болса, шек жоқ
+  assert.equal(B.limits(B.linearFit([1, 2], [1, 2])), null);
+  assert.equal(B.limits(B.linearFit([1, 2, 3], [1, 2, 3])), null);
+  assert.equal(B.limits(B.linearFit([0, 1, 2], [0.3, 0.2, 0.15])), null);
+});

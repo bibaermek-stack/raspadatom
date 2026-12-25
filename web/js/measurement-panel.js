@@ -5,7 +5,7 @@
   const { SL, SL_MEASUREMENTS: measurements, SL_DATA, SL_MODEL, SL_MODEL_CAM } = window;
   const elements = {};
   for (const name of ['Name', 'File', 'Save', 'Export', 'Report', 'Backup', 'Restore', 'History', 'Compare', 'Open', 'Remove',
-    'Status', 'Graph', 'Summary', 'Analysis', 'Peaks', 'Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol']) {
+    'Status', 'Graph', 'Summary', 'Analysis', 'Nnls', 'Peaks', 'Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol', 'Op', 'Norm', 'Apply']) {
     elements[name] = document.getElementById('measurement' + name);
   }
 
@@ -35,7 +35,10 @@
   let fitCard = null;
   let fitSummary = null;
   const calibrations = new WeakMap();
-  const sources = { csv: 'CSV файлы', camera: 'камера', lab: 'зертхана моделі' };
+  const decompositions = new WeakMap();
+  const sources = { csv: 'CSV файлы', camera: 'камера', lab: 'зертхана моделі', ops: 'амалдар нәтижесі' };
+  const sumShow = document.getElementById('sumShow');
+  const sumBody = document.getElementById('sumBody');
   const CORRECTED = ' (калибрленген)';
 
   function options() {
@@ -88,6 +91,7 @@
     fillChoices(elements.History, 'Өлшем таңдаңыз', record =>
       record.name + ' · ' + date.format(new Date(record.createdAt)));
     fillChoices(elements.Compare, 'Салыстырмау', record => record.name);
+    if (!sumBody.hidden) renderSummary();
     document.dispatchEvent(new CustomEvent('spectra-measurements'));
   }
 
@@ -95,6 +99,7 @@
     elements.Save.disabled = elements.Export.disabled = elements.Report.disabled = elements.Name.disabled = !active;
     elements.Open.disabled = elements.Remove.disabled = !findRecord(elements.History.value);
     elements.Compare.disabled = !active || records.length === 0;
+    elements.Apply.disabled = !active || !findRecord(elements.Compare.value);
   }
 
   function spectrumSummary(snapshot) {
@@ -220,6 +225,27 @@
       ctx.setLineDash(index ? [6, 4] : []);
       trace(curve.wavelengths, result.signal, scale);
     });
+    const fitted = decompositions.get(active);
+    if (fitted && fitted.overlay) {
+      // фон алынған болса, тек сызықтар бөлігі; өлшенбеген торлар үзіледі
+      const values = opts.baseline ? fitted.lines : fitted.model;
+      const scale = active.intensity.reduce((max, value) => Math.max(max, Math.abs(value)), 0) || 1;
+      ctx.strokeStyle = color('--accent');
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      let drawing = false;
+      for (let i = 0; i < values.length; i++) {
+        const wl = SL.physics.indexToWl(i);
+        if (!Number.isFinite(values[i]) || wl < low || wl > high) { drawing = false; continue; }
+        const px = x(wl), py = y(values[i] * fitted.scale / scale);
+        if (drawing) ctx.lineTo(px, py);
+        else ctx.moveTo(px, py);
+        drawing = true;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
 
     // белсенді спектрдің шыңдары: нөмірлері төмендегі кестемен бірдей
@@ -522,6 +548,7 @@
     draw();
     const analysisLines = Array.from(elements.Analysis.querySelectorAll('ul > li'), li => li.textContent);
     if (plot) analysisLines.push(...Array.from(plot.node.querySelectorAll('p'), p => p.textContent).slice(0, 2));
+    analysisLines.push(...Array.from(elements.Nnls.querySelectorAll('.nnls-result li'), li => li.textContent));
     const wavelengths = active.wavelengths;
     return {
       name: elements.Name.value || active.name,
@@ -532,12 +559,111 @@
     };
   }
 
+  function renderNnls() {
+    elements.Nnls.replaceChildren();
+    if (!active || !SL.nnls || !SL.labAnalysis) return;
+    const snapshot = active;
+    elements.Nnls.append(SL.nnlsView.render({
+      result: decompositions.get(snapshot),
+      compute() {
+        const grid = SL.labAnalysis.toLabGrid(snapshot.wavelengths, snapshot.intensity);
+        if (!(grid.max > 0)) return null;
+        const result = SL.nnls.decompose(grid.x, grid.measured, SL_DATA.species);
+        if (result) result.scale = grid.max;
+        return result;
+      },
+      onResult(result) {
+        decompositions.set(snapshot, result);
+        if (active === snapshot) draw();
+      },
+      onOverlay(on) {
+        const result = decompositions.get(snapshot);
+        if (result) result.overlay = on;
+        if (active === snapshot) draw();
+      }
+    }));
+  }
+
   function render() {
     updateButtons();
     plot = null;
     draw();
     renderPeaks();
     displayAnalysis();
+    renderNnls();
+  }
+
+  // амал нәтижесі: сақталмаған жаңа өлшем. Қатынас модельмен талданбайды (ол спектр емес)
+  function openResult(op, inputs, result) {
+    const source = op !== 'div' && inputs.every(r => r.source === 'csv') ? 'csv' : 'ops';
+    elements.Compare.value = '';
+    setActive(measurements.create({ name: SL.ops.title(op, inputs.map(r => r.name)), wavelengths: result.wavelengths,
+      intensity: result.intensity, source }));
+    status('Нәтиже ашылды: ' + result.wavelengths.length + ' нүкте' + (result.skipped ? ' (' + result.skipped +
+      ' нүкте ортақ аралықтан тыс не бөлгіш тым аз болғандықтан өткізілді)' : '') + '.' +
+      (source === 'csv' && result.intensity.some(v => v < 0) ? ' Теріс мәндер талдауда нөл деп алынады.' : '') +
+      ' Сақтау үшін «Тарихқа сақтау» түймесін басыңыз.');
+  }
+
+  function renderSummary() {
+    SL.summaryView.render(sumBody, {
+      records,
+      describe(record) {
+        const peaks = process(record).peaks;
+        const top = SL.processing.strongest(peaks, 1)[0];
+        const strongest = top ? top.wl : null;
+        return { peaks: peaks.length, strongest };
+      },
+      species(record) {
+        if (record.source === 'ops') return null;
+        const result = analyse(record);
+        return result ? result.supported.map(e => e.name).join(', ') : null;
+      },
+      onOpen(id) {
+        const snapshot = findRecord(id);
+        if (!snapshot) return;
+        setActive(snapshot);
+        status('Сақталған өлшем ашылды.');
+        elements.Graph.scrollIntoView({ block: 'center' });
+      },
+      onAverage(ids) {
+        attempt(() => {
+          const inputs = ids.map(findRecord).filter(Boolean);
+          openResult('avg', inputs, SL.ops.combine('avg', inputs, { normalize: elements.Norm.checked }));
+          elements.Graph.scrollIntoView({ block: 'center' });
+        });
+      },
+      onCSV: text => saveText(text, 'spectrum-summary.csv')
+    });
+  }
+
+  function showSummary(open) {
+    sumBody.hidden = !open;
+    sumShow.textContent = open ? 'Кестені жасыру' : 'Кестені көрсету';
+    sumShow.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) renderSummary();
+  }
+
+  // бірнеше файл: бәрі тарихқа сақталып, жиынтық кестеде көрсетіледі
+  async function importMany(files) {
+    const failed = [];
+    let saved = 0;
+    importRequest++;
+    for (const file of files) {
+      try {
+        if (file.size > measurements.MAX_CSV_BYTES) throw new Error('CSV файлы тым үлкен.');
+        measurements.save(measurements.fromCSV(await file.text(), file.name.replace(/\.(csv|tsv)$/i, '')));
+        saved++;
+      } catch (error) {
+        failed.push(file.name + ' (' + error.message + ')');
+      }
+    }
+    attempt(() => {
+      refreshHistory();
+      updateButtons();
+      showSummary(true);
+      status(saved + ' файл тарихқа сақталды.' + (failed.length ? ' Сақталмады: ' + failed.join('; ') : ''), failed.length > 0);
+    });
   }
 
   function nameSnapshot() {
@@ -601,13 +727,23 @@
     status('Өлшем тарихтан өшірілді.');
   }));
   elements.History.addEventListener('change', updateButtons);
-  elements.Compare.addEventListener('change', draw);
+  elements.Compare.addEventListener('change', () => { updateButtons(); draw(); });
   for (const name of ['Baseline', 'BaselineNm', 'Smooth', 'PeakMin', 'PeakTol']) {
-    elements[name].addEventListener('change', () => { draw(); renderPeaks(); });
+    elements[name].addEventListener('change', () => { draw(); renderPeaks(); if (!sumBody.hidden) renderSummary(); });
   }
+  elements.Apply.addEventListener('click', () => attempt(() => {
+    const other = findRecord(elements.Compare.value);
+    if (!active || !other) return;
+    const inputs = [{ ...active, name: elements.Name.value.trim() || active.name }, other];
+    const op = elements.Op.value;
+    openResult(op, inputs, SL.ops.combine(op, inputs, { normalize: elements.Norm.checked }));
+  }));
+  sumShow.addEventListener('click', () => attempt(() => showSummary(sumBody.hidden)));
   elements.File.addEventListener('change', async () => {
-    const file = elements.File.files[0];
+    const files = Array.from(elements.File.files);
     elements.File.value = '';
+    if (files.length > 1) { await importMany(files); return; }
+    const file = files[0];
     if (!file) return;
     const request = ++importRequest;
     let text;
