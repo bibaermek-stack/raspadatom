@@ -71,7 +71,7 @@ button, label.btn { touch-action: manipulation; }
 /* ---------- тақырып ---------- */
 .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
 .top h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
-.top .sub { color: var(--muted); font-size: 13px; }
+.top .sub { color: var(--muted); font-size: 13px; flex: 1 1 240px; min-width: 0; }
 .top .sub b { color: var(--fg); font-weight: 600; }
 .top-btn { margin-left: auto; }
 .help-btn { min-width: 34px; margin-left: -8px; font-weight: 700; }
@@ -406,6 +406,34 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 .why-bar { display: block; height: 100%; background: var(--accent); }
 .why-tools { flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 
+/* ---------- құралдар ---------- */
+.tools-layout { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .tools-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.tool-grid { display: grid; gap: 4px 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tool-grid .field { margin: 0; align-content: end; }
+.tool-inline { display: flex; align-items: center; gap: 6px; margin: 0; }
+.tool-inline select { width: auto; }
+.tool-lbl { display: block; font-size: 11.5px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.tool-result { margin: 8px 0 0; font-size: 13px; }
+.tool-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
+.tool-stats .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.tool-stats .swatch { margin-top: 3px; }
+.tool-table td:last-child { text-align: right; }
+.tool-table tr { cursor: auto; }
+.tool-table tr.tool-link { cursor: pointer; }
+@media (max-width: 560px) {
+  .tool-table :is(th, td):nth-child(4), .tool-table :is(th, td):nth-child(6), .tool-table :is(th, td):nth-child(7) { display: none; }
+  table.tool-table :is(th, td) { padding: 6px 4px; }
+  table.tool-table th { white-space: normal; }
+  .tool-name { display: none; }
+}
+#hydStrip { display: block; width: 100%; height: 66px; margin-bottom: 8px; border-radius: 6px; }
+#planckGraph { display: block; width: 100%; height: 250px; border: 1px solid var(--line); border-radius: 6px; background: var(--graph-bg); }
+.planck-t { display: grid; grid-template-columns: auto minmax(80px, 1fr) 100px; align-items: center; gap: 8px; margin: 10px 0 8px; font-size: 12.5px; color: var(--muted); }
+.planck-t input[type="range"] { width: 100%; accent-color: var(--accent); }
+.planck-t input[type="number"] { width: 100%; padding: 5px 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); font: 13px var(--font-mono); }
+#viewTools a { color: var(--accent); }
+
 /* ---------- жұмыс кезеңі ---------- */
 .mystery-banner {
   border: 1px dashed var(--accent); border-radius: 8px; padding: 9px 12px; background: color-mix(in srgb, var(--accent) 9%, transparent);
@@ -414,13 +442,20 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 .mystery-banner[hidden] { display: none !important; }
 .footer { color: var(--faint); font-size: 12px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+@media (max-width: 640px) {
+  .top .sub { flex-basis: 100%; }
+  #viewSeg { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); width: 100%; gap: 1px; background: var(--line-strong); }
+  #viewSeg button { background: var(--panel-2); border: 0; }
+  #viewSeg button + button { border: 0; }
+  #viewSeg button[aria-pressed="true"] { background: var(--accent); }
+}
 @media (max-width: 560px) {
   .scene canvas { height: 330px; }
   #graph { height: 220px; }
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile, #camAverage, #camDark, #camDarkClear { min-height: 44px; }
+  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile, #camAverage, #camDark, #camDarkClear, .tools-layout .btn, .tools-layout .chip, .tools-layout select, .tools-layout input { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }
 
@@ -436,6 +471,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       <button type="button" data-view="measure" aria-pressed="false">Өлшеулер</button>
       <button type="button" data-view="ref" aria-pressed="false">Анықтамалық</button>
       <button type="button" data-view="quiz" aria-pressed="false">Тест</button>
+      <button type="button" data-view="tools" aria-pressed="false">Құралдар</button>
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
     <button type="button" class="btn small ghost top-btn" id="themeBtn">◐ Жүйе</button>
@@ -820,6 +856,70 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     </section>
   </main>
 
+  <main id="viewTools" class="tools-layout" hidden>
+    <section class="panel" aria-labelledby="h-conv">
+      <header><h2 id="h-conv">Бірлік түрлендіргіш</h2><span class="hint grow">Кез келген өрісті толтырыңыз</span></header>
+      <div class="body">
+        <div class="tool-grid">
+          <label class="field">λ ауада, нм <input id="convAir" type="number" step="any" min="0" data-kind="air"></label>
+          <label class="field">λ вакуумда, нм <input id="convVac" type="number" step="any" min="0" data-kind="vac"></label>
+          <label class="field">Фотон энергиясы, эВ <input id="convEv" type="number" step="any" min="0" data-kind="ev"></label>
+          <label class="field">Жиілік, ТГц <input id="convThz" type="number" step="any" min="0" data-kind="thz"></label>
+          <label class="field">Толқын саны, см⁻¹ <input id="convCm" type="number" step="any" min="0" data-kind="cm"></label>
+        </div>
+        <div class="color-top"><div class="swatch small" id="convSwatch" role="img" aria-label="Толқын ұзындығының түсі"></div><p class="hint" id="convInfo" role="status"></p></div>
+        <p class="hint">Ауа ↔ вакуум: Peck &amp; Reeder (1972) формуласы, NIST ASD да соны қолданады (200–2000 нм; одан тыс тек вакуумдағы мән). h, c, e — SI-дің дәл мәндері.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-hyd">
+      <header><h2 id="h-hyd">Сутегі сериялары</h2><span class="grow"></span>
+        <label class="field tool-inline">Серия <select id="hydSeries"></select></label></header>
+      <div class="body">
+        <canvas id="hydStrip" role="img" aria-label="Серия сызықтарының толқын ұзындығы бойынша орны"></canvas>
+        <div class="table-wrap"><table class="lines tool-table" id="hydTable"><thead><tr><th>n₂ → n₁</th><th>λ вакуум, нм</th><th>λ ауа, нм</th><th>E, эВ</th><th>NIST, нм</th><th>Δ, нм</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="hint" id="hydNote"></p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-planck">
+      <header><h2 id="h-planck">Қара дене сәулесі</h2><span class="hint grow">Планк, Вин, Стефан–Больцман</span></header>
+      <div class="body">
+        <div class="presets" id="planckPresets"></div>
+        <div class="planck-t"><label for="planckT">Температура, K</label>
+          <input id="planckRange" type="range" min="0" max="1000" step="1" aria-label="Температура, логарифмдік шкала">
+          <input id="planckT" type="number" min="1000" max="40000" step="1" value="5772"></div>
+        <canvas id="planckGraph" role="img" aria-label="Қара дененің спектрі"></canvas>
+        <div class="tool-stats" id="planckStats" role="status"></div>
+        <p class="hint">Түс — көрінетін бөліктің CIE 1931 түсі. Жұлдыз температуралары шамамен алынған; Күн — IAU 2015 номинал мәні 5772 K.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-doppler">
+      <header><h2 id="h-doppler">Доплер эффектісі</h2></header>
+      <div class="body">
+        <span class="lbl tool-lbl">Жылулық кеңею</span>
+        <div class="tool-grid">
+          <label class="field">Элемент <select id="dopElement"></select></label>
+          <label class="field">Сызық, нм <input id="dopWl" type="number" step="any" min="0"></label>
+          <label class="field">T, K <input id="dopT" type="number" min="1" step="100" value="10000"></label>
+          <label class="field">Аспаптың ені, нм <input id="dopInstr" type="number" min="0" step="any" value="1.2"></label>
+        </div>
+        <p class="tool-result" id="dopResult" role="status"></p>
+        <div class="sec">
+          <span class="lbl tool-lbl">Сәулелік жылдамдық</span>
+          <div class="tool-grid">
+            <label class="field">Тыныштықтағы λ, нм <input id="velRest" type="number" step="any" min="0" value="656.279"></label>
+            <label class="field">Бақыланған λ, нм <input id="velObs" type="number" step="any" min="0" value="656.5"></label>
+            <label class="field">Жылдамдық, км/с <input id="velV" type="number" step="any"></label>
+          </div>
+          <p class="tool-result" id="velResult" role="status"></p>
+        </div>
+        <p class="hint">Жылулық ен: Δλ = 7,16·10⁻⁷·λ·√(T/M) (<a href="https://physics.nist.gov/Pubs/AtSpec/node20.html" target="_blank" rel="noopener">NIST compendium</a>; M — CIAAW атомдық салмағы). Жылдамдық релятивистік Доплер формуласымен; оң мән — алыстап барады.</p>
+      </div>
+    </section>
+  </main>
+
   <main id="viewMeasure" class="measurement-layout" hidden>
     <section class="panel" aria-labelledby="h-measurement">
       <header><h2 id="h-measurement">Өлшеу және салыстыру</h2></header>
@@ -915,6 +1015,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі: калибрлеу түзуімен немесе матрица кедергі келтірсе стандартты қоспа әдісімен. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
     <h3>Анықтамалық және тест</h3>
     <p>Периодтық кестеден элементті таңдаңыз немесе сызықтарды толқын ұзындығы бойынша іздеңіз. Тестте жауапты 1–4 пернелерімен таңдап, Enter арқылы келесі сұраққа өтуге болады.</p>
+    <h3>Құралдар</h3>
+    <p>Түрлендіргіште кез келген өрісті толтырсаңыз, қалғандары есептеледі (ауадағы мән 200–2000 нм-де). Сутегі кестесінің жолын басу сол сызықты зертханада ашады. Қара денеде температураны жылжытып, Вин максимумы мен түсін көріңіз. Доплерде жылулық кеңею мен сәулелік жылдамдық есептеледі.</p>
     <h3>Офлайн және деректер</h3>
     <p>Сайт бір рет ашылғаннан кейін интернетсіз де ашылады, ал қолдайтын браузерлерде қолданба ретінде орнатуға болады. Өлшеулер мен суреттер құрылғыдан шықпайды: бәрі браузерде есептеледі.</p>
     <p class="hint">ЖИ моделі синтетикалық спектрлерде оқытылған: бұл сертификатталған химиялық талдау емес. Сызықтар NIST Atomic Spectra Database дерегінен алынған.</p>
@@ -7354,6 +7456,133 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
 </script>
 <script>
+/* js/tools.js */
+/* «Құралдар» бөлімінің есептеулері: бірліктер, сутегі сериялары, қара дене, Доплер.
+   h, c, e, k — SI-дің дәл мәндері. R∞ мен mₚ/mₑ — CODATA 2022 (NIST). Ауа ↔ вакуум — Peck & Reeder (1972),
+   NIST ASD мен spectra_ai/elements.py:vac_to_air қолданатын формула. Атомдық салмақтар — CIAAW
+   (аралық берілген элементтерде IUPAC шартты мәні). Доплер ені — NIST Atomic Spectroscopy compendium, 40-теңдеу. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else { root.SL = root.SL || {}; root.SL.tools = factory(); }
+})(typeof window !== 'undefined' ? window : globalThis, function () {
+  'use strict';
+
+  var H = 6.62607015e-34, C = 299792458, KB = 1.380649e-23, E = 1.602176634e-19;
+  var HC_EV_NM = H * C / E * 1e9;
+  var RINF = 10973731.568157, MP_ME = 1836.152673426;
+  var RH = RINF / (1 + 1 / MP_ME);                 // сутегі үшін (ядро массасы ескерілген), м⁻¹
+  var WIEN = 2.897771955e-3, SIGMA = 5.670374419e-8; // м·K; Вт·м⁻²·K⁻⁴
+  var AIR_LO = 200, AIR_HI = 2000;                 // формула қолданылатын аралық (NIST ASD дәстүрі)
+
+  var MASS = {
+    H: 1.008, He: 4.002602, Li: 6.94, C: 12.011, N: 14.007, O: 15.999, Ne: 20.1797, Na: 22.98976928, Mg: 24.305,
+    Al: 26.9815384, Si: 28.085, Ar: 39.95, K: 39.0983, Ca: 40.078, Ti: 47.867, Cr: 51.9961, Mn: 54.938043,
+    Fe: 55.845, Ni: 58.6934, Cu: 63.546, Zn: 65.38, Kr: 83.798, Sr: 87.62, Cd: 112.414, Xe: 131.293,
+    Ba: 137.327, Hg: 200.592
+  };
+
+  // ---------- ауа ↔ вакуум ----------
+  function airIndex(vacNm) {
+    var s2 = Math.pow(1e3 / vacNm, 2);             // σ², мкм⁻²
+    return 1 + 1e-8 * (8060.51 + 2480990 / (132.274 - s2) + 17455.7 / (39.32957 - s2));
+  }
+  function vacToAir(vacNm) { return vacNm / airIndex(vacNm); }
+  function airToVac(airNm) {
+    var v = airNm;
+    for (var i = 0; i < 4; i++) v = airNm * airIndex(v);   // n−1 ≈ 3·10⁻⁴: төрт қадам жеткілікті
+    return v;
+  }
+
+  function region(vacNm) {
+    if (vacNm < 10) return 'рентген';
+    if (vacNm < 100) return 'шеткі УК';
+    if (vacNm < 280) return 'УК-C';
+    if (vacNm < 315) return 'УК-B';
+    if (vacNm < 380) return 'УК-A';
+    if (vacNm < 450) return 'көрінетін, күлгін';
+    if (vacNm < 495) return 'көрінетін, көк';
+    if (vacNm < 570) return 'көрінетін, жасыл';
+    if (vacNm < 590) return 'көрінетін, сары';
+    if (vacNm < 620) return 'көрінетін, қызғылт сары';
+    if (vacNm < 780) return 'көрінетін, қызыл';
+    if (vacNm < 1400) return 'жақын ИҚ';
+    return 'ИҚ';
+  }
+
+  // kind: 'air' | 'vac' | 'ev' | 'thz' | 'cm' -> {vac, air|null, ev, thz, cm, region} немесе null
+  function convert(kind, value) {
+    var v = Number(value), vac;
+    if (!(v > 0) || !isFinite(v)) return null;
+    if (kind === 'vac') vac = v;
+    else if (kind === 'air') { if (v < AIR_LO || v > AIR_HI) return null; vac = airToVac(v); }
+    else if (kind === 'ev') vac = HC_EV_NM / v;
+    else if (kind === 'thz') vac = C / (v * 1e12) * 1e9;
+    else if (kind === 'cm') vac = 1e7 / v;
+    else return null;
+    var air = vacToAir(vac);
+    return { vac: vac, air: vac >= AIR_LO && air <= AIR_HI ? air : null, ev: HC_EV_NM / vac, thz: C / (vac * 1e-9) / 1e12,
+      cm: 1e7 / vac, region: region(vac) };
+  }
+
+  // ---------- сутегі ----------
+  var SERIES = [
+    { n1: 1, name: 'Лайман' }, { n1: 2, name: 'Бальмер' }, { n1: 3, name: 'Пашен' },
+    { n1: 4, name: 'Брэкет' }, { n1: 5, name: 'Пфунд' }, { n1: 6, name: 'Хэмфри' }
+  ];
+  function rydberg(n1, n2) { return 1e9 / (RH * (1 / (n1 * n1) - 1 / (n2 * n2))); }   // вакуумдағы λ, нм
+  function seriesLimit(n1) { return 1e9 * n1 * n1 / RH; }
+  function series(n1, count) {
+    var out = [];
+    for (var n2 = n1 + 1; n2 <= n1 + count; n2++) {
+      var vac = rydberg(n1, n2);
+      out.push({ n1: n1, n2: n2, vac: vac, air: vac >= AIR_LO && vac <= AIR_HI ? vacToAir(vac) : null, ev: HC_EV_NM / vac });
+    }
+    return out;
+  }
+
+  // ---------- қара дене ----------
+  // Спектрлік энергетикалық жарықтық B_λ, Вт·ср⁻¹·м⁻³
+  function planck(wlNm, T) {
+    var l = wlNm * 1e-9;
+    return 2 * H * C * C / Math.pow(l, 5) / Math.expm1(H * C / (l * KB * T));
+  }
+  function wienPeak(T) { return WIEN / T * 1e9; }
+  function exitance(T) { return SIGMA * Math.pow(T, 4); }
+  // π∫B dλ [lo, hi] нм аралығында (ln λ бойынша Симпсон)
+  function bandExitance(T, lo, hi, intervals) {
+    var n = intervals || 400;
+    if (n % 2) n++;
+    var a = Math.log(lo), h = (Math.log(hi) - a) / n, sum = 0;
+    for (var i = 0; i <= n; i++) {
+      var w = Math.exp(a + i * h), f = planck(w, T) * w * 1e-9;   // dλ = λ d(ln λ)
+      sum += f * (i === 0 || i === n ? 1 : i % 2 ? 4 : 2);
+    }
+    return Math.PI * sum * h / 3;
+  }
+  function visibleFraction(T) { return bandExitance(T, 380, 780, 200) / exitance(T); }
+
+  // ---------- Доплер ----------
+  var DOPPLER = 7.16e-7;
+  function dopplerFWHM(wlNm, T, massU) { return DOPPLER * wlNm * Math.sqrt(T / massU); }
+  // релятивистік; оң жылдамдық — алыстау (қызылға ығысу), м/с
+  function velocity(observedNm, restNm) {
+    var r2 = Math.pow(observedNm / restNm, 2);
+    return C * (r2 - 1) / (r2 + 1);
+  }
+  function shifted(velocityMs, restNm) {
+    var b = velocityMs / C;
+    return restNm * Math.sqrt((1 + b) / (1 - b));
+  }
+
+  return { H: H, C: C, KB: KB, E: E, HC_EV_NM: HC_EV_NM, RINF: RINF, RH: RH, WIEN: WIEN, SIGMA: SIGMA, MASS: MASS,
+    airIndex: airIndex, vacToAir: vacToAir, airToVac: airToVac, region: region, convert: convert,
+    SERIES: SERIES, rydberg: rydberg, seriesLimit: seriesLimit, series: series,
+    planck: planck, wienPeak: wienPeak, exitance: exitance, bandExitance: bandExitance, visibleFraction: visibleFraction,
+    DOPPLER: DOPPLER, dopplerFWHM: dopplerFWHM, velocity: velocity, shifted: shifted };
+});
+
+</script>
+<script>
 /* js/app.js */
 /* Спектр зертханасы: интерфейс. Физика — physics.js, ЖИ — ai.js, 3D — atomscene.js / benchscene.js. */
 (function () {
@@ -7884,6 +8113,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     state.T = p.T; state.mode = p.mode || 'emission'; if (p.tau) state.tau = p.tau; state.noise = p.noise === undefined ? 0.01 : p.noise;
     state.tr = null; state.seed += 1;
     refreshAll();
+    if (state.zoom) setZoom(null);   // жаңа үлгі толық аралықта көрсетіледі
   }
 
   // ================= жаңарту тізбегі =================
@@ -8462,6 +8692,340 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
 </script>
 <script>
+/* js/tools-view.js */
+/* «Құралдар» бөлімі: бірлік түрлендіргіш, сутегі сериялары, қара дене, Доплер. Есептеулері — tools.js. */
+(function () {
+  'use strict';
+  var SL = window.SL, D = window.SL_DATA, T = SL.tools, P = SL.physics, C = SL.color;
+  var species = D.species, byName = {};
+  species.forEach(function (s) { byName[s.name] = s; });
+
+  function $(id) { return document.getElementById(id); }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).replace(/[-0-9]/g, function (c) { return SUP[c]; }); }
+  function sci(v, digits) {
+    var e = Math.floor(Math.log10(v));
+    return (v / Math.pow(10, e)).toFixed(digits === undefined ? 2 : digits) + '×10' + sup(e);
+  }
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function fit(cv) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return null;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+  function niceStep(span, count) {
+    var raw = span / count, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * p;
+  }
+
+  // ================= түрлендіргіш =================
+  var CONV = { air: ['convAir', 3], vac: ['convVac', 3], ev: ['convEv', 5], thz: ['convThz', 3], cm: ['convCm', 2] };
+  var lastVac = null;
+  function showConv(kind, result) {
+    Object.keys(CONV).forEach(function (key) {
+      if (key === kind) return;
+      $(CONV[key][0]).value = result && result[key] !== null ? result[key].toFixed(CONV[key][1]) : '';
+    });
+    var swatch = $('convSwatch'), info = $('convInfo');
+    lastVac = result ? result.vac : null;
+    if (!result) {
+      swatch.style.background = 'transparent';
+      info.textContent = kind === 'air' ? 'Ауадағы мән 200–2000 нм аралығында ғана анықталады.' : 'Оң сан енгізіңіз.';
+      return;
+    }
+    swatch.style.background = P.rgbCss(P.wlColor(result.vac), 1);
+    var visible = result.vac >= 380 && result.vac <= 780;
+    info.textContent = 'Аймақ: ' + result.region + (visible ? '' : ' (көзге көрінбейді, үлгі түсі шартты)') +
+      (result.air === null ? '. Ауа мәні берілмейді: формула 200–2000 нм-ге арналған.' : '.');
+  }
+  function onConv(e) {
+    var input = e.target, kind = input.dataset.kind;
+    showConv(kind, input.value === '' ? null : T.convert(kind, input.value));
+  }
+
+  // ================= сутегі =================
+  var hydrogen = byName['H I'];
+  function nistIndex(n1, n2) {
+    if (!hydrogen) return -1;
+    for (var i = 0; i < hydrogen.wl.length; i++) {
+      if (hydrogen.levels[hydrogen.lo[i]] === String(n1) && hydrogen.levels[hydrogen.up[i]] === String(n2)) return i;
+    }
+    return -1;
+  }
+  var COUNT = 7;
+  function hydrogenTable() {
+    var n1 = Number($('hydSeries').value), body = $('hydTable').querySelector('tbody');
+    var rows = T.series(n1, COUNT).map(function (line) {
+      var tr = el('tr'), i = nistIndex(n1, line.n2), name = P.hydrogenName(n1, line.n2);
+      var sw = el('span', '', 'sw');
+      sw.style.background = P.rgbCss(P.wlColor(line.vac), 1);
+      var first = el('td');
+      first.append(sw, document.createTextNode(line.n2 + ' → ' + n1));
+      if (name) first.append(el('span', ' · ' + name.replace(/^\S+ /, ''), 'tool-name'));
+      tr.append(first, el('td', line.vac.toFixed(3), 'num'), el('td', line.air === null ? '—' : line.air.toFixed(3), 'num'),
+        el('td', line.ev.toFixed(4), 'num'));
+      tr.append(el('td', i >= 0 ? hydrogen.wl[i].toFixed(3) : '—', 'num'),
+        el('td', i >= 0 ? (line.air - hydrogen.wl[i] >= 0 ? '+' : '−') + Math.abs(line.air - hydrogen.wl[i]).toFixed(3) : '—', 'num'));
+      var cell = el('td');
+      if (i >= 0) {
+        var btn = el('button', 'Зертханада', 'btn small');
+        btn.type = 'button';
+        btn.addEventListener('click', function () { SL.lab.open([{ name: 'H I', conc: 1 }], { name: 'H I', i: i }); });
+        cell.append(btn);
+        tr.addEventListener('click', function (e) {
+          if (!e.target.closest('button')) SL.lab.open([{ name: 'H I', conc: 1 }], { name: 'H I', i: i });
+        });
+        tr.classList.add('tool-link');
+      }
+      tr.append(cell);
+      return tr;
+    });
+    var limit = T.seriesLimit(n1), lr = el('tr');
+    lr.append(el('td', '∞ → ' + n1 + ' (серия шегі)'), el('td', limit.toFixed(3), 'num'),
+      el('td', limit >= 200 && limit <= 2000 ? T.vacToAir(limit).toFixed(3) : '—', 'num'), el('td', (T.HC_EV_NM / limit).toFixed(4), 'num'),
+      el('td', '—'), el('td', '—'), el('td'));
+    rows.push(lr);
+    body.replaceChildren.apply(body, rows);
+    $('hydNote').textContent = '1/λ = R_H (1/n₁² − 1/n₂²), R_H = R∞/(1 + mₑ/mₚ) = ' + Math.round(T.RH).toLocaleString('ru-RU') +
+      ' м⁻¹ (CODATA 2022). NIST мәні — нәзік құрылымы біріккен өлшенген сызық, сондықтан айырма мыңнан бірнеше нанометр болады. ' +
+      'Деректегі сызықтар тек 200–900 нм аралығында; NIST мәні бар жолды басып, зертханада ашуға болады.';
+    drawSeries();
+  }
+  function drawSeries() {
+    var f = fit($('hydStrip'));
+    if (!f) return;
+    var n1 = Number($('hydSeries').value), lines = T.series(n1, COUNT), limit = T.seriesLimit(n1);
+    var lo = limit - (lines[0].vac - limit) * 0.04, hi = lines[0].vac + (lines[0].vac - limit) * 0.04;
+    var ctx = f.ctx, plotH = f.h - 18;
+    var X = function (w) { return (w - lo) / (hi - lo) * f.w; };
+    ctx.fillStyle = '#05080c';
+    ctx.fillRect(0, 0, f.w, plotH);
+    lines.forEach(function (line, k) {
+      ctx.strokeStyle = P.rgbCss(P.wlColor(line.vac), 1);
+      ctx.lineWidth = k < 3 ? 3 : 1.5;
+      ctx.beginPath(); ctx.moveTo(X(line.vac), 0); ctx.lineTo(X(line.vac), plotH); ctx.stroke();
+    });
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = '#8b9db2';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X(limit), 0); ctx.lineTo(X(limit), plotH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = css('--graph-axis');
+    ctx.font = '11px ' + css('--font-mono');
+    ctx.textBaseline = 'alphabetic';
+    var step = niceStep(hi - lo, Math.max(2, Math.floor(f.w / 90)));
+    ctx.textAlign = 'center';
+    for (var w = Math.ceil(lo / step) * step; w <= hi; w += step) {
+      var x = X(w);
+      if (x > 20 && x < f.w - 20) ctx.fillText(Math.round(w) + ' нм', x, f.h - 4);
+    }
+  }
+
+  // ================= қара дене =================
+  var PRESETS = [
+    ['Балауыз шам ≈1850 K', 1850], ['Қыздыру шамы 2856 K', 2856], ['Күн 5772 K', 5772],
+    ['Сириус ≈9900 K', 9900], ['Ригель ≈12000 K', 12000], ['Ыстық жұлдыз 30000 K', 30000]
+  ];
+  var TMIN = 1000, TMAX = 40000;
+  function toSlider(t) { return Math.round(1000 * Math.log(t / TMIN) / Math.log(TMAX / TMIN)); }
+  function fromSlider(v) { return Math.round(TMIN * Math.pow(TMAX / TMIN, v / 1000)); }
+  var temp = 5772;
+  function setTemp(t, source) {
+    if (!(t >= TMIN && t <= TMAX)) return;
+    temp = Math.round(t);
+    if (source !== 'number') $('planckT').value = temp;
+    if (source !== 'range') $('planckRange').value = toSlider(temp);
+    planck();
+  }
+  function planck() {
+    var peak = T.wienPeak(temp), spec = [];
+    for (var w = 380; w <= 780; w++) spec.push(T.planck(w, temp));
+    var color = C.describe(spec, 380, 1);
+    var stats = [
+      ['Вин максимумы', peak >= 1000 ? (peak / 1000).toFixed(2) + ' мкм' : peak.toFixed(0) + ' нм'],
+      ['Толық қуат σT⁴', sci(T.exitance(temp)) + ' Вт/м²'],
+      ['Көрінетін үлес', (100 * T.visibleFraction(temp)).toFixed(1) + ' %'],
+      ['CIE (x; y)', color ? color.x.toFixed(3) + '; ' + color.y.toFixed(3) : '—']
+    ];
+    var box = $('planckStats');
+    box.replaceChildren.apply(box, stats.map(function (s) {
+      var d = el('div', undefined, 'stat');
+      d.append(el('div', s[0], 'k'), el('div', s[1], 'v'));
+      return d;
+    }));
+    var sw = el('div', undefined, 'stat');
+    var chip = el('div', undefined, 'swatch small');
+    chip.style.background = color ? color.css : '#000';
+    chip.setAttribute('role', 'img');
+    chip.setAttribute('aria-label', 'Қара дененің түсі');
+    sw.append(el('div', 'Түсі', 'k'), chip);
+    box.append(sw);
+    drawPlanck();
+  }
+  function drawPlanck() {
+    var f = fit($('planckGraph'));
+    if (!f) return;
+    var ctx = f.ctx, L = 34, R = 10, Top = 8, B = 22, W = f.w - L - R, H = f.h - Top - B;
+    var peak = T.wienPeak(temp), xmax = Math.min(Math.max(peak * 5, 800), 15000), top = T.planck(peak, temp);
+    var X = function (w) { return L + w / xmax * W; }, Y = function (v) { return Top + H * (1 - v / (top * 1.08)); };
+    // көрінетін жолақтың астын өз түсімен, қалғанын сұр түспен бояу
+    for (var px = 0; px < W; px++) {
+      var w = (px + 0.5) / W * xmax, y = Y(T.planck(Math.max(w, 1), temp));
+      ctx.fillStyle = w >= 380 && w <= 780 ? P.rgbCss(P.wlColor(w), 0.75) : 'rgba(139,157,178,0.22)';
+      ctx.fillRect(L + px, y, 1.2, Top + H - y);
+    }
+    ctx.strokeStyle = css('--graph-grid');
+    ctx.fillStyle = css('--graph-axis');
+    ctx.lineWidth = 1;
+    ctx.font = '11px ' + css('--font-mono');
+    var step = niceStep(xmax, Math.max(3, Math.floor(W / 80)));
+    ctx.textAlign = 'center';
+    for (var t = 0; t <= xmax + 1e-9; t += step) {
+      ctx.beginPath(); ctx.moveTo(X(t), Top); ctx.lineTo(X(t), Top + H); ctx.stroke();
+      if (X(t) > L + 8 && X(t) < f.w - 18) ctx.fillText(String(Math.round(t)), X(t), f.h - 6);
+    }
+    ctx.textAlign = 'right';
+    ctx.fillText('нм', f.w - 2, f.h - 6);
+    [0, 0.5, 1].forEach(function (v) {
+      ctx.fillText(v.toFixed(1), L - 4, Y(v * top) + 4);
+      ctx.beginPath(); ctx.moveTo(L, Y(v * top)); ctx.lineTo(L + W, Y(v * top)); ctx.stroke();
+    });
+    ctx.strokeStyle = css('--graph-curve');
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (var i = 0; i <= W; i++) {
+      var wl = Math.max(i / W * xmax, 1), yy = Y(T.planck(wl, temp));
+      if (i) ctx.lineTo(L + i, yy); else ctx.moveTo(L + i, yy);
+    }
+    ctx.stroke();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = css('--accent');
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(peak), Top); ctx.lineTo(X(peak), Top + H); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = css('--fg');
+    ctx.textAlign = X(peak) > f.w * 0.6 ? 'right' : 'left';
+    ctx.fillText('λ_max ' + peak.toFixed(0) + ' нм', X(peak) + (ctx.textAlign === 'right' ? -6 : 6), Top + 12);
+  }
+
+  // ================= Доплер =================
+  var elements = [];
+  species.forEach(function (s) { if (!elements.some(function (e) { return e.sym === s.sym; })) elements.push({ sym: s.sym, kk: s.kk, z: s.z }); });
+  elements.sort(function (a, b) { return a.z - b.z; });
+
+  // элементтің бейтарап түрінің 10000 K-дегі ең күшті көрінетін сызығы
+  function mainLine(sym) {
+    var sp = byName[sym + ' I'];
+    if (!sp) return null;
+    var st = P.lteStrengths(sp, 10000), best = -1, visible = -1;
+    for (var i = 0; i < st.length; i++) {
+      if (best < 0 || st[i] > st[best]) best = i;
+      if (sp.wl[i] >= 400 && sp.wl[i] <= 700 && (visible < 0 || st[i] > st[visible])) visible = i;
+    }
+    return sp.wl[visible >= 0 ? visible : best];
+  }
+  function thermal() {
+    var sym = $('dopElement').value, wl = Number($('dopWl').value), t = Number($('dopT').value), instr = Number($('dopInstr').value);
+    var out = $('dopResult');
+    if (!(wl > 0 && t > 0)) { out.textContent = 'Сызық толқыны мен температураны енгізіңіз.'; return; }
+    var width = T.dopplerFWHM(wl, t, T.MASS[sym]);
+    var text = 'Жылулық ен (FWHM): ' + (width < 0.01 ? (width * 1000).toFixed(2) + ' пм' : width.toFixed(4) + ' нм') +
+      ' (' + sym + ', M = ' + T.MASS[sym] + ').';
+    if (instr > 0) {
+      var ratio = instr / width;
+      text += ratio > 3 ? ' Аспаптың ' + instr + ' нм ені одан ' + Math.round(ratio) + ' есе үлкен: бұл кеңею спектрометрде көрінбейді.'
+        : ' Аспап енімен шамалас не одан үлкен: кеңеюді өлшеуге болады.';
+    }
+    out.textContent = text;
+  }
+  function onElement() {
+    var wl = mainLine($('dopElement').value);
+    if (wl !== null) $('dopWl').value = wl.toFixed(3);
+    thermal();
+  }
+  function velocityFromLines() {
+    var rest = Number($('velRest').value), obs = Number($('velObs').value), out = $('velResult');
+    if (!(rest > 0 && obs > 0)) { $('velV').value = ''; out.textContent = 'Екі толқын ұзындығын енгізіңіз.'; return; }
+    var v = T.velocity(obs, rest);
+    $('velV').value = (v / 1000).toFixed(1);
+    describeVelocity(v, rest, obs);
+  }
+  function linesFromVelocity() {
+    var rest = Number($('velRest').value), v = Number($('velV').value) * 1000, out = $('velResult');
+    if (!(rest > 0) || $('velV').value === '' || !(Math.abs(v) < T.C)) { out.textContent = 'Жылдамдық жарық жылдамдығынан аз болуы керек.'; return; }
+    var obs = T.shifted(v, rest);
+    $('velObs').value = obs.toFixed(3);
+    describeVelocity(v, rest, obs);
+  }
+  function describeVelocity(v, rest, obs) {
+    var shift = obs - rest, km = v / 1000;
+    $('velResult').textContent = Math.abs(km) < 0.05 ? 'Ығысу жоқ: көз бақылаушыға қатысты сәулелік бағытта қозғалмайды.'
+      : 'v = ' + (km > 0 ? '+' : '−') + Math.abs(km).toFixed(1) + ' км/с: көз ' + (km > 0 ? 'алыстап' : 'жақындап') + ' барады (' +
+        (km > 0 ? 'қызыл' : 'көк') + ' ығысу Δλ = ' + (shift >= 0 ? '+' : '−') + Math.abs(shift).toFixed(3) + ' нм). Жуық формула c·Δλ/λ: ' +
+        (shift >= 0 ? '+' : '−') + Math.abs(shift / rest * T.C / 1000).toFixed(1) + ' км/с.';
+  }
+
+  // ================= іске қосу =================
+  function redraw() { if (!$('viewTools').hidden) { drawSeries(); drawPlanck(); } }
+  function init() {
+    Object.keys(CONV).forEach(function (key) { $(CONV[key][0]).addEventListener('input', onConv); });
+    $('convAir').value = '656.279';
+    showConv('air', T.convert('air', 656.279));
+
+    var series = $('hydSeries');
+    T.SERIES.slice(0, 5).forEach(function (s) {
+      var opt = el('option', s.name + ' (n₁ = ' + s.n1 + ')');
+      opt.value = String(s.n1);
+      series.append(opt);
+    });
+    series.value = '2';
+    series.addEventListener('change', hydrogenTable);
+    hydrogenTable();
+
+    var box = $('planckPresets');
+    PRESETS.forEach(function (p) {
+      var btn = el('button', p[0], 'chip');
+      btn.type = 'button';
+      btn.addEventListener('click', function () { setTemp(p[1]); });
+      box.append(btn);
+    });
+    $('planckRange').addEventListener('input', function () { setTemp(fromSlider(Number(this.value)), 'range'); });
+    $('planckT').addEventListener('input', function () { setTemp(Number(this.value), 'number'); });
+    $('planckT').addEventListener('change', function () { this.value = temp; });
+    setTemp(temp);
+
+    var elSel = $('dopElement');
+    elements.forEach(function (e) {
+      var opt = el('option', e.sym + ' — ' + e.kk);
+      opt.value = e.sym;
+      elSel.append(opt);
+    });
+    elSel.value = 'H';
+    elSel.addEventListener('change', onElement);
+    ['dopWl', 'dopT', 'dopInstr'].forEach(function (id) { $(id).addEventListener('input', thermal); });
+    onElement();
+    ['velRest', 'velObs'].forEach(function (id) { $(id).addEventListener('input', velocityFromLines); });
+    $('velV').addEventListener('input', linesFromVelocity);
+    velocityFromLines();
+
+    window.addEventListener('resize', redraw);
+    new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+  init();
+})();
+
+</script>
+<script>
 /* js/campanel.js */
 /* «Камера» бөлімінің интерфейсі: сурет (файл / фото / тікелей камера / виртуал камера) → жолақ → спектр → калибровка → ЖИ.
    Есептеу — camera.js, виртуал сурет — camsim.js, модель — ai.js (камера домені, SL_MODEL_CAM). */
@@ -8475,7 +9039,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   var hasCamera = Boolean(MC && SL && SL.camera);
-  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'] };
+  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'], tools: ['#viewTools', '#tools'] };
   $('#viewSeg').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view);
   });
@@ -8503,11 +9067,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
   // ================= көрініс ауыстыру =================
   function viewFromHash() {
-    if (location.hash === views.measure[1]) return 'measure';
-    if (location.hash === views.ref[1]) return 'ref';
-    if (location.hash === views.quiz[1]) return 'quiz';
-    if (hasCamera && location.hash === views.cam[1]) return 'cam';
-    return 'lab';
+    var v = Object.keys(views).find(function (key) { return views[key][1] === location.hash; });
+    return v && (v !== 'cam' || hasCamera) ? v : 'lab';
   }
   function setView(v) {
     if (v === 'cam' && !hasCamera) v = 'lab';

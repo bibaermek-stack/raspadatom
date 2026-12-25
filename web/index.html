@@ -19,6 +19,7 @@
       <button type="button" data-view="measure" aria-pressed="false">Өлшеулер</button>
       <button type="button" data-view="ref" aria-pressed="false">Анықтамалық</button>
       <button type="button" data-view="quiz" aria-pressed="false">Тест</button>
+      <button type="button" data-view="tools" aria-pressed="false">Құралдар</button>
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
     <button type="button" class="btn small ghost top-btn" id="themeBtn">◐ Жүйе</button>
@@ -403,6 +404,70 @@
     </section>
   </main>
 
+  <main id="viewTools" class="tools-layout" hidden>
+    <section class="panel" aria-labelledby="h-conv">
+      <header><h2 id="h-conv">Бірлік түрлендіргіш</h2><span class="hint grow">Кез келген өрісті толтырыңыз</span></header>
+      <div class="body">
+        <div class="tool-grid">
+          <label class="field">λ ауада, нм <input id="convAir" type="number" step="any" min="0" data-kind="air"></label>
+          <label class="field">λ вакуумда, нм <input id="convVac" type="number" step="any" min="0" data-kind="vac"></label>
+          <label class="field">Фотон энергиясы, эВ <input id="convEv" type="number" step="any" min="0" data-kind="ev"></label>
+          <label class="field">Жиілік, ТГц <input id="convThz" type="number" step="any" min="0" data-kind="thz"></label>
+          <label class="field">Толқын саны, см⁻¹ <input id="convCm" type="number" step="any" min="0" data-kind="cm"></label>
+        </div>
+        <div class="color-top"><div class="swatch small" id="convSwatch" role="img" aria-label="Толқын ұзындығының түсі"></div><p class="hint" id="convInfo" role="status"></p></div>
+        <p class="hint">Ауа ↔ вакуум: Peck &amp; Reeder (1972) формуласы, NIST ASD да соны қолданады (200–2000 нм; одан тыс тек вакуумдағы мән). h, c, e — SI-дің дәл мәндері.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-hyd">
+      <header><h2 id="h-hyd">Сутегі сериялары</h2><span class="grow"></span>
+        <label class="field tool-inline">Серия <select id="hydSeries"></select></label></header>
+      <div class="body">
+        <canvas id="hydStrip" role="img" aria-label="Серия сызықтарының толқын ұзындығы бойынша орны"></canvas>
+        <div class="table-wrap"><table class="lines tool-table" id="hydTable"><thead><tr><th>n₂ → n₁</th><th>λ вакуум, нм</th><th>λ ауа, нм</th><th>E, эВ</th><th>NIST, нм</th><th>Δ, нм</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="hint" id="hydNote"></p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-planck">
+      <header><h2 id="h-planck">Қара дене сәулесі</h2><span class="hint grow">Планк, Вин, Стефан–Больцман</span></header>
+      <div class="body">
+        <div class="presets" id="planckPresets"></div>
+        <div class="planck-t"><label for="planckT">Температура, K</label>
+          <input id="planckRange" type="range" min="0" max="1000" step="1" aria-label="Температура, логарифмдік шкала">
+          <input id="planckT" type="number" min="1000" max="40000" step="1" value="5772"></div>
+        <canvas id="planckGraph" role="img" aria-label="Қара дененің спектрі"></canvas>
+        <div class="tool-stats" id="planckStats" role="status"></div>
+        <p class="hint">Түс — көрінетін бөліктің CIE 1931 түсі. Жұлдыз температуралары шамамен алынған; Күн — IAU 2015 номинал мәні 5772 K.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-doppler">
+      <header><h2 id="h-doppler">Доплер эффектісі</h2></header>
+      <div class="body">
+        <span class="lbl tool-lbl">Жылулық кеңею</span>
+        <div class="tool-grid">
+          <label class="field">Элемент <select id="dopElement"></select></label>
+          <label class="field">Сызық, нм <input id="dopWl" type="number" step="any" min="0"></label>
+          <label class="field">T, K <input id="dopT" type="number" min="1" step="100" value="10000"></label>
+          <label class="field">Аспаптың ені, нм <input id="dopInstr" type="number" min="0" step="any" value="1.2"></label>
+        </div>
+        <p class="tool-result" id="dopResult" role="status"></p>
+        <div class="sec">
+          <span class="lbl tool-lbl">Сәулелік жылдамдық</span>
+          <div class="tool-grid">
+            <label class="field">Тыныштықтағы λ, нм <input id="velRest" type="number" step="any" min="0" value="656.279"></label>
+            <label class="field">Бақыланған λ, нм <input id="velObs" type="number" step="any" min="0" value="656.5"></label>
+            <label class="field">Жылдамдық, км/с <input id="velV" type="number" step="any"></label>
+          </div>
+          <p class="tool-result" id="velResult" role="status"></p>
+        </div>
+        <p class="hint">Жылулық ен: Δλ = 7,16·10⁻⁷·λ·√(T/M) (<a href="https://physics.nist.gov/Pubs/AtSpec/node20.html" target="_blank" rel="noopener">NIST compendium</a>; M — CIAAW атомдық салмағы). Жылдамдық релятивистік Доплер формуласымен; оң мән — алыстап барады.</p>
+      </div>
+    </section>
+  </main>
+
   <main id="viewMeasure" class="measurement-layout" hidden>
     <section class="panel" aria-labelledby="h-measurement">
       <header><h2 id="h-measurement">Өлшеу және салыстыру</h2></header>
@@ -498,6 +563,8 @@
     <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі: калибрлеу түзуімен немесе матрица кедергі келтірсе стандартты қоспа әдісімен. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
     <h3>Анықтамалық және тест</h3>
     <p>Периодтық кестеден элементті таңдаңыз немесе сызықтарды толқын ұзындығы бойынша іздеңіз. Тестте жауапты 1–4 пернелерімен таңдап, Enter арқылы келесі сұраққа өтуге болады.</p>
+    <h3>Құралдар</h3>
+    <p>Түрлендіргіште кез келген өрісті толтырсаңыз, қалғандары есептеледі (ауадағы мән 200–2000 нм-де). Сутегі кестесінің жолын басу сол сызықты зертханада ашады. Қара денеде температураны жылжытып, Вин максимумы мен түсін көріңіз. Доплерде жылулық кеңею мен сәулелік жылдамдық есептеледі.</p>
     <h3>Офлайн және деректер</h3>
     <p>Сайт бір рет ашылғаннан кейін интернетсіз де ашылады, ал қолдайтын браузерлерде қолданба ретінде орнатуға болады. Өлшеулер мен суреттер құрылғыдан шықпайды: бәрі браузерде есептеледі.</p>
     <p class="hint">ЖИ моделі синтетикалық спектрлерде оқытылған: бұл сертификатталған химиялық талдау емес. Сызықтар NIST Atomic Spectra Database дерегінен алынған.</p>
@@ -545,9 +612,11 @@
 <script src="js/absorbance-view.js"></script>
 <script src="js/share.js"></script>
 <script src="js/quiz.js"></script>
+<script src="js/tools.js"></script>
 <script src="js/app.js"></script>
 <script src="js/reference-view.js"></script>
 <script src="js/quiz-view.js"></script>
+<script src="js/tools-view.js"></script>
 <script src="js/campanel.js"></script>
 </body>
 </html>

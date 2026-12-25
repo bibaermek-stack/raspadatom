@@ -323,6 +323,22 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     check(overAdd <= 1, name + ': стандартты қоспа: көлденең скролл ' + overAdd + 'px');
     await page.selectOption('#absMethod', 'calib');
     check(/c = 1[67]\.\d+ ± /.test(await page.textContent('#absResult')), name + ': жұтылу: әдісті ауыстырғанда калибрлеу жоғалды');
+    // құралдар: түрлендіргіш, сутегі сериялары, қара дене, Доплер
+    await page.click('[data-view=tools]');
+    await page.fill('#convEv', '2.10443');
+    check(Math.abs(Number(await page.inputValue('#convAir')) - 588.995) < 0.01, name + ': түрлендіргіш: Na D ' + await page.inputValue('#convAir'));
+    check(await page.locator('#hydTable tbody tr').count() === 8, name + ': сутегі кестесі');
+    check((await page.textContent('#hydTable tbody tr:first-child')).includes('656.279'), name + ': Hα NIST мәні жоқ');
+    await page.fill('#planckT', '2856');
+    check(/0\.44\d; 0\.40\d/.test(await page.textContent('#planckStats')), name + ': қара дене түсі: ' + await page.textContent('#planckStats'));
+    check((await page.textContent('#dopResult')).includes('0.0468 нм'), name + ': жылулық ен');
+    await page.fill('#velV', '-300');
+    check(Math.abs(Number(await page.inputValue('#velObs')) - 655.622) < 0.002, name + ': жылдамдықтан толқын ' + await page.inputValue('#velObs'));
+    const overTools = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overTools <= 1, name + ': құралдар: көлденең скролл ' + overTools + 'px');
+    if (name === 'desktop') await page.click('#hydTable tbody tr:first-child button');
+    else await page.click('#hydTable tbody tr:first-child td:first-child');
+    check(await page.isVisible('#viewLab') && (await page.evaluate(() => window.__SL.state.sel[0].name)) === 'H I', name + ': зертханада ашылмады');
     // ЖИ түсіндірмесі мен шуға сезімталдық
     await page.click('[data-view=lab]');
     await page.waitForFunction(() => document.querySelector('#aiBody button.why'));

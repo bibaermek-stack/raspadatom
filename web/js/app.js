@@ -527,6 +527,7 @@
     state.T = p.T; state.mode = p.mode || 'emission'; if (p.tau) state.tau = p.tau; state.noise = p.noise === undefined ? 0.01 : p.noise;
     state.tr = null; state.seed += 1;
     refreshAll();
+    if (state.zoom) setZoom(null);   // жаңа үлгі толық аралықта көрсетіледі
   }
 
   // ================= жаңарту тізбегі =================

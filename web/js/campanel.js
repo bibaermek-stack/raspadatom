@@ -10,7 +10,7 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   var hasCamera = Boolean(MC && SL && SL.camera);
-  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'] };
+  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'], tools: ['#viewTools', '#tools'] };
   $('#viewSeg').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view);
   });
@@ -38,11 +38,8 @@
 
   // ================= көрініс ауыстыру =================
   function viewFromHash() {
-    if (location.hash === views.measure[1]) return 'measure';
-    if (location.hash === views.ref[1]) return 'ref';
-    if (location.hash === views.quiz[1]) return 'quiz';
-    if (hasCamera && location.hash === views.cam[1]) return 'cam';
-    return 'lab';
+    var v = Object.keys(views).find(function (key) { return views[key][1] === location.hash; });
+    return v && (v !== 'cam' || hasCamera) ? v : 'lab';
   }
   function setView(v) {
     if (v === 'cam' && !hasCamera) v = 'lab';

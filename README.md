@@ -23,6 +23,7 @@ NIST Atomic Spectra Database деректеріне негізделген үш 
 | «Неге бұл түр?» және шуға сезімталдық | шыңдарды кезекпен өшіріп, ықтималдықтың өзгерісін көрсетеді; 12 шу нұсқасындағы ең аз және ең көп мән |
 | Фраунгофер әріптері | жұтылу режимінде C, D, E, F, G, H, K, b (таңдалған түрлерге ғана); «Күн» мысалы |
 | Оқу құралдары | спектрдің CIE 1931 түсі, периодтық кесте мен сызық іздеу, «Бұл қай элемент?» тесті, нұсқаулық («?») |
+| «Құралдар» бөлімі | λ ↔ эВ ↔ ТГц ↔ см⁻¹ (ауа/вакуум) түрлендіргіші; сутегі сериялары Ридберг формуласымен, NIST мәнімен салыстыру; қара дене спектрі (Планк, Вин, Стефан–Больцман, CIE түсі); Доплердің жылулық кеңеюі мен сәулелік жылдамдық |
 | Ыңғайлылықтар | жүйелік, қараңғы, ашық тақырып; тәжірибе сілтемесі; графикті PNG етіп сақтау; офлайн режим (PWA) |
 
 Сайт бір рет ашылғаннан кейін интернетсіз де ашылады (`sw.js`: желі бар кезде әрқашан жаңа нұсқа алынады, жоқ кезде соңғы сақталғаны), қолдайтын браузерлерде қолданба ретінде орнатылады. Google Fonts кэштелмейді, онсыз жүйелік қаріп қолданылады.
@@ -56,6 +57,7 @@ python tools/build_web.py    # web/ -> dist/spectra_lab.html (бір файл) +
 - **Толқын ұзындығын калибрлеу.** Шыңдарды белгілі сызықтармен жұптайсыз: бір жұп (не 100 нм-ден жақын жұптар) тек ығысуды, алшақ жұптар λ′ = a + b·λ түзуін береді; түзетілген нұсқа жаңа өлшем болып ашылады. Түзетуді атаумен сақтап, сол спектрометрдің келесі файлдарына бір басумен қолдануға болады: әр қолданыста сол аралыққа қайта есептеліп тексеріледі (`web/js/wavecal.js`).
 - **Жұтылу (Бер–Ламберт).** A = −lg((I − D)/(I₀ − D)) эталон мен қараңғы кадрдан, концентрациясы белгілі үлгілерден калибрлеу түзуі, белгісіз концентрация стандартты қатесімен, A(λ) мен түзу графиктері, CSV және демо дерек (`web/js/absorbance.js`). **Стандартты қоспа** әдісі матрица жұтылу коэффициентін өзгерткенде қолданылады: белгілі мөлшер қосылған ерітінділер бойынша түзу x осіне дейін созылады (c = a/k), стандартты қате мен 95 % сенім аралығы Bruce & Gill (J. Chem. Educ. 1999, 76, 805) формуласымен есептеледі; мақаладағы екі сандық мысал тестте қайталанады.
 - **Есеп пен көшірме.** «Есеп (PDF)» графигі, шыңдар кестесі, аппроксимация мен талдауы бар басып шығарылатын бет жасайды. Тарихты JSON көшірмесіне шығарып, басқа браузерде қалпына келтіруге болады (бірдей өлшем екі рет қосылмайды).
+- **«Құралдар» бөлімінің физикасы** (`web/js/tools.js`): h, c, e, k — SI-дің дәл мәндері; R∞ мен mₚ/mₑ — CODATA 2022; ауа ↔ вакуум — Peck & Reeder (1972), Python генераторындағымен бірдей (`tests/test_tools.py`); Доплер ені Δλ = 7,16·10⁻⁷·λ·√(T/M) ([NIST compendium](https://physics.nist.gov/Pubs/AtSpec/node20.html)), M — CIAAW; жылдамдық релятивистік формуламен.
 
 ## Камера және сурет арқылы спектр тану
 
@@ -369,7 +371,7 @@ node web/tests/cam_unit.js      # camera.js бірлік тесттері
 node web/tests/lab_analysis.js  # CSV зертхана талдауының бірлік тесттері (lab-analysis.js)
 node web/tests/lab_bench.js 400 8 gaps   # CSV талдауы: кандидаттар мен сызықпен расталғандардың precision/recall-ы (gaps: спектрометр саңылаулары)
 node web/tests/boltzmann.js     # Больцман графигінің бірлік тесттері
-node web/tests/processing.js    # сол сияқты: peakfit, absorbance, explain, wavecal, backup, share, color, reference, quiz
+node web/tests/processing.js    # сол сияқты: peakfit, absorbance, explain, wavecal, backup, share, color, reference, quiz, tools
 node web/tests/pwa.js           # офлайн режим: сервер өшкеннен кейін бет кэштен ашылады
 node web/tests/boltzmann_bench.js 1000 3   # графиктен алынған T-ның қатесі (синтетика)
 node web/tests/smoke.js         # Chromium-да сценарийлер (Playwright), жалған веб-камерамен
@@ -411,7 +413,7 @@ python tools/eval_real.py photo.jpg [--roi '{...}']   # нақты фотоны 
 
 ```
 spectra_ai/   nist.py (жүктеу, сүзгі) · synth.py (генератор) · synth_cam.py (камера домені) · model.py · train.py · metrics.py (P/R/F1, bootstrap ДИ, ECE) · eval_lab.py · eval_cam.py · eval_libs_species.py (нақты LIBS) · baseline_nnls.py (классикалық салыстыру) · train_libs.py · pretrain_measured.py · elements.py
-web/          index.html · css/ · js/ (physics, ai, engine3d, atomscene, benchscene, levels, app, camera, camsim, campanel, calibration, measurements, measurement-panel, lab-analysis, boltzmann, spectrum-confidence, processing, peakfit, wavecal, absorbance, explain, reference, quiz, color, share, theme, report, backup, pwa, help және олардың *-view файлдары) · sw.js, manifest.webmanifest · data/ (генерацияланған) · tests/
+web/          index.html · css/ · js/ (physics, ai, engine3d, atomscene, benchscene, levels, app, camera, camsim, campanel, calibration, measurements, measurement-panel, lab-analysis, boltzmann, spectrum-confidence, processing, peakfit, wavecal, absorbance, explain, reference, quiz, color, share, theme, report, backup, pwa, help, tools және олардың *-view файлдары) · sw.js, manifest.webmanifest · data/ (генерацияланған) · tests/
 tools/        export_web.py · build_web.py · eval_real.py (нақты фотоны тексеру)
 tests/        pytest
 docs/         real_photos.md (нақты фотолардың дереккөздері мен әдісі) · PLAN.md (функциялар жоспары)
