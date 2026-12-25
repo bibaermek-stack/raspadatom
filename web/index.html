@@ -19,6 +19,7 @@
       <button type="button" data-view="measure" aria-pressed="false">Өлшеулер</button>
       <button type="button" data-view="ref" aria-pressed="false">Анықтамалық</button>
       <button type="button" data-view="quiz" aria-pressed="false">Тест</button>
+      <button type="button" data-view="labs" aria-pressed="false">Жұмыстар</button>
       <button type="button" data-view="tools" aria-pressed="false">Құралдар</button>
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
@@ -404,6 +405,39 @@
     </section>
   </main>
 
+  <main id="viewLabs" class="labs-layout" hidden>
+    <section class="panel" aria-labelledby="h-labs">
+      <header><h2 id="h-labs">Зертханалық жұмыстар</h2></header>
+      <div class="body">
+        <label class="field">Аты-жөні <input id="labName" type="text" maxlength="80" autocomplete="name"></label>
+        <label class="field">Нұсқа нөмірі (1–999) <input id="labVariant" type="number" min="1" max="999" step="1"></label>
+        <div id="labList" class="lab-list" role="group" aria-label="Жұмыстар"></div>
+        <p class="hint">Жауаптар осы браузерде сақталады. Бұл оқу құралы: бәрі браузерде есептеледі, сондықтан емтихан жүйесі емес.</p>
+      </div>
+    </section>
+    <section class="panel lab-work" aria-labelledby="labTitle">
+      <header><h2 id="labTitle"></h2><span class="grow"></span><span class="badge" id="labScore"></span>
+        <button type="button" class="btn small" id="labPrint">Есепті басып шығару</button>
+        <button type="button" class="btn small" id="labReset">Қайта бастау</button></header>
+      <div class="body">
+        <div id="labIntro" class="lab-intro"></div>
+        <div id="labFigure">
+          <canvas id="labCanvas" role="img" aria-label="Жұмыстың спектрі: шыңды басып өлшеңіз"></canvas>
+          <div class="lab-tools">
+            <label>λ маңы, нм <input id="labProbe" type="text" inputmode="decimal" autocomplete="off"></label>
+            <button type="button" class="btn small" id="labRead">Шыңды оқу</button>
+            <button type="button" class="btn small" id="labZoom">Үлкейту</button>
+            <button type="button" class="btn small" id="labUnzoom" disabled>Толық аралық</button>
+          </div>
+          <p class="lab-readout" id="labReadout" role="status"></p>
+        </div>
+        <div id="labTable" class="table-wrap" hidden></div>
+        <ol id="labSteps" class="lab-steps"></ol>
+        <div id="labPlotBox" hidden><canvas id="labPlot" role="img"></canvas></div>
+      </div>
+    </section>
+  </main>
+
   <main id="viewTools" class="tools-layout" hidden>
     <section class="panel" aria-labelledby="h-conv">
       <header><h2 id="h-conv">Бірлік түрлендіргіш</h2><span class="hint grow">Кез келген өрісті толтырыңыз</span></header>
@@ -563,6 +597,8 @@
     <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі: калибрлеу түзуімен немесе матрица кедергі келтірсе стандартты қоспа әдісімен. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
     <h3>Анықтамалық және тест</h3>
     <p>Периодтық кестеден элементті таңдаңыз немесе сызықтарды толқын ұзындығы бойынша іздеңіз. Тестте жауапты 1–4 пернелерімен таңдап, Enter арқылы келесі сұраққа өтуге болады.</p>
+    <h3>Жұмыстар</h3>
+    <p>Нұсқа нөміріңізді жазыңыз: әр нұсқаның деректері бөлек. Графиктегі шыңды бассаңыз, оның орны мен биіктігі жазылады. «Тексеру» жауапты бағалайды, «Кеңес» бағытты көрсетеді. Соңында есепті басып шығаруға не PDF етіп сақтауға болады.</p>
     <h3>Құралдар</h3>
     <p>Түрлендіргіште кез келген өрісті толтырсаңыз, қалғандары есептеледі (ауадағы мән 200–2000 нм-де). Сутегі кестесінің жолын басу сол сызықты зертханада ашады. Қара денеде температураны жылжытып, Вин максимумы мен түсін көріңіз. Доплерде жылулық кеңею мен сәулелік жылдамдық есептеледі.</p>
     <h3>Офлайн және деректер</h3>
@@ -613,10 +649,12 @@
 <script src="js/share.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/tools.js"></script>
+<script src="js/labwork.js"></script>
 <script src="js/app.js"></script>
 <script src="js/reference-view.js"></script>
 <script src="js/quiz-view.js"></script>
 <script src="js/tools-view.js"></script>
+<script src="js/labs-view.js"></script>
 <script src="js/campanel.js"></script>
 </body>
 </html>

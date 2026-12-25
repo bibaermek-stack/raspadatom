@@ -434,6 +434,41 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 .planck-t input[type="number"] { width: 100%; padding: 5px 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); font: 13px var(--font-mono); }
 #viewTools a { color: var(--accent); }
 
+/* ---------- зертханалық жұмыстар ---------- */
+.labs-layout { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .labs-layout { grid-template-columns: 270px minmax(0, 1fr); } }
+.lab-list { display: grid; gap: 6px; margin: 10px 0; }
+.lab-list .lab-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; }
+.lab-list .lab-item[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.lab-mark { font: 12px var(--font-mono); color: var(--muted); flex: none; }
+.lab-work header { flex-wrap: wrap; }
+#labScore { font: 13px var(--font-mono); }
+.lab-intro p { margin: 0 0 8px; font-size: 13.5px; }
+#labCanvas { display: block; width: 100%; height: 260px; border: 1px solid var(--line); border-radius: 6px; background: var(--graph-bg); cursor: crosshair; }
+#labPlot { display: block; width: 100%; max-width: 640px; height: 260px; margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--graph-bg); }
+.lab-tools { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.lab-tools input { width: 90px; }
+.lab-readout { margin: 6px 0 10px; font: 13px var(--font-mono); }
+.lab-work input[type="text"], .lab-work select { padding: 5px 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); font-size: 13px; }
+.lab-data { margin-bottom: 8px; }
+.lab-data tr { cursor: auto; }
+.lab-steps { margin: 12px 0 0; padding-left: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.lab-step { min-width: 0; }
+.lab-prompt { margin: 0 0 6px; font-weight: 600; font-size: 13.5px; }
+.lab-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lab-row > input[type="text"] { width: 130px; }
+.lab-row select { max-width: 100%; min-width: 0; }
+.lab-row .lab-wide { flex: 1 1 260px; width: 100%; }
+.lab-unit { color: var(--muted); font-size: 12.5px; }
+.lab-series { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; flex: 1 1 100%; }
+.lab-series label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.lab-series input { width: 100%; min-width: 0; }
+.lab-work [aria-invalid="true"] { border-color: var(--bad); }
+.lab-hint { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.lab-msg { margin: 4px 0 0; font-size: 13px; min-height: 1em; }
+.lab-msg.ok { color: var(--good); }
+.lab-msg.bad { color: var(--bad); }
+
 /* ---------- жұмыс кезеңі ---------- */
 .mystery-banner {
   border: 1px dashed var(--accent); border-radius: 8px; padding: 9px 12px; background: color-mix(in srgb, var(--accent) 9%, transparent);
@@ -455,7 +490,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile, #camAverage, #camDark, #camDarkClear, .tools-layout .btn, .tools-layout .chip, .tools-layout select, .tools-layout input { min-height: 44px; }
+  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile, #camAverage, #camDark, #camDarkClear, .tools-layout .btn, .tools-layout .chip, .tools-layout select, .tools-layout input, .labs-layout .btn, .labs-layout select, .labs-layout input { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }
 
@@ -471,6 +506,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
       <button type="button" data-view="measure" aria-pressed="false">Өлшеулер</button>
       <button type="button" data-view="ref" aria-pressed="false">Анықтамалық</button>
       <button type="button" data-view="quiz" aria-pressed="false">Тест</button>
+      <button type="button" data-view="labs" aria-pressed="false">Жұмыстар</button>
       <button type="button" data-view="tools" aria-pressed="false">Құралдар</button>
     </div>
     <span class="sub"><b>NIST ASD</b> сызықтары · <b id="nSpecies">29</b> түр · 1D-CNN + Attention браузерде жұмыс істейді</span>
@@ -856,6 +892,39 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     </section>
   </main>
 
+  <main id="viewLabs" class="labs-layout" hidden>
+    <section class="panel" aria-labelledby="h-labs">
+      <header><h2 id="h-labs">Зертханалық жұмыстар</h2></header>
+      <div class="body">
+        <label class="field">Аты-жөні <input id="labName" type="text" maxlength="80" autocomplete="name"></label>
+        <label class="field">Нұсқа нөмірі (1–999) <input id="labVariant" type="number" min="1" max="999" step="1"></label>
+        <div id="labList" class="lab-list" role="group" aria-label="Жұмыстар"></div>
+        <p class="hint">Жауаптар осы браузерде сақталады. Бұл оқу құралы: бәрі браузерде есептеледі, сондықтан емтихан жүйесі емес.</p>
+      </div>
+    </section>
+    <section class="panel lab-work" aria-labelledby="labTitle">
+      <header><h2 id="labTitle"></h2><span class="grow"></span><span class="badge" id="labScore"></span>
+        <button type="button" class="btn small" id="labPrint">Есепті басып шығару</button>
+        <button type="button" class="btn small" id="labReset">Қайта бастау</button></header>
+      <div class="body">
+        <div id="labIntro" class="lab-intro"></div>
+        <div id="labFigure">
+          <canvas id="labCanvas" role="img" aria-label="Жұмыстың спектрі: шыңды басып өлшеңіз"></canvas>
+          <div class="lab-tools">
+            <label>λ маңы, нм <input id="labProbe" type="text" inputmode="decimal" autocomplete="off"></label>
+            <button type="button" class="btn small" id="labRead">Шыңды оқу</button>
+            <button type="button" class="btn small" id="labZoom">Үлкейту</button>
+            <button type="button" class="btn small" id="labUnzoom" disabled>Толық аралық</button>
+          </div>
+          <p class="lab-readout" id="labReadout" role="status"></p>
+        </div>
+        <div id="labTable" class="table-wrap" hidden></div>
+        <ol id="labSteps" class="lab-steps"></ol>
+        <div id="labPlotBox" hidden><canvas id="labPlot" role="img"></canvas></div>
+      </div>
+    </section>
+  </main>
+
   <main id="viewTools" class="tools-layout" hidden>
     <section class="panel" aria-labelledby="h-conv">
       <header><h2 id="h-conv">Бірлік түрлендіргіш</h2><span class="hint grow">Кез келген өрісті толтырыңыз</span></header>
@@ -1015,6 +1084,8 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
     <p>CSV импорттаңыз. Фонды алып тастауға және тегістеуге болады; шыңдар кестесі NIST үміткерлерін береді. «Аппрокс.» шыңды pseudo-Voigt пішінімен өлшейді (Hα үшін электрон тығыздығын бағалайды). Жұтылу бөлімінде Бер–Ламберт заңымен концентрация есептеледі: калибрлеу түзуімен немесе матрица кедергі келтірсе стандартты қоспа әдісімен. Өлшеулер тарихта салыстырылады, «Есеп (PDF)» басып шығаруға дайын бет жасайды, JSON көшірмесі тарихты басқа құрылғыға көшіреді.</p>
     <h3>Анықтамалық және тест</h3>
     <p>Периодтық кестеден элементті таңдаңыз немесе сызықтарды толқын ұзындығы бойынша іздеңіз. Тестте жауапты 1–4 пернелерімен таңдап, Enter арқылы келесі сұраққа өтуге болады.</p>
+    <h3>Жұмыстар</h3>
+    <p>Нұсқа нөміріңізді жазыңыз: әр нұсқаның деректері бөлек. Графиктегі шыңды бассаңыз, оның орны мен биіктігі жазылады. «Тексеру» жауапты бағалайды, «Кеңес» бағытты көрсетеді. Соңында есепті басып шығаруға не PDF етіп сақтауға болады.</p>
     <h3>Құралдар</h3>
     <p>Түрлендіргіште кез келген өрісті толтырсаңыз, қалғандары есептеледі (ауадағы мән 200–2000 нм-де). Сутегі кестесінің жолын басу сол сызықты зертханада ашады. Қара денеде температураны жылжытып, Вин максимумы мен түсін көріңіз. Доплерде жылулық кеңею мен сәулелік жылдамдық есептеледі.</p>
     <h3>Офлайн және деректер</h3>
@@ -7583,6 +7654,289 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
 </script>
 <script>
+/* js/labwork.js */
+/* Виртуал зертханалық жұмыстар: нұсқа нөмірінен деректер, қадамдар және жауапты тексеру. Интерфейсі — labs-view.js.
+   Спектрлер NIST сызықтарынан (LTE интенсивтілігі, Гаусс пішіні, аз шу) жасалады; нұсқа бірдей болса, деректер де бірдей. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./physics.js'), require('../data/lines.js'), require('./tools.js'), require('./absorbance.js'));
+  else { root.SL = root.SL || {}; root.SL.labwork = factory(root.SL.physics, root.SL_DATA, root.SL.tools, root.SL.absorbance); }
+})(typeof window !== 'undefined' ? window : globalThis, function (P, D, T, ABS) {
+  'use strict';
+
+  var FWHM = 1.2;                 // аспаптың сызық ені, нм
+  var MIN_PEAK = 0.012;           // бұдан төмен биіктік шу деп саналады
+
+  function species(name) { return D.species.find(function (s) { return s.name === name; }); }
+  function rngFor(variant, lab) { return P.mulberry32((variant * 1009 + lab * 7919) | 0); }
+  function round(v, n) { var f = Math.pow(10, n); return Math.round(v * f) / f; }
+  var SUP = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+  function sci(v) {
+    var parts = v.toExponential(2).split('e'), exp = String(Number(parts[1]));
+    return parts[0] + '·10' + exp.replace(/\d/g, function (d) { return SUP[d]; });
+  }
+
+  // lines: [{wl, amp}] -> 200–900 нм торындағы спектр; noise — аддитивті Гаусс шуы
+  function synth(lines, noise, rng) {
+    var y = new Float64Array(P.N), sigma = FWHM / 2.3548, gauss = P.gaussSource(rng);
+    lines.forEach(function (l) {
+      var a = Math.max(0, Math.ceil(P.wlToIndex(l.wl - 5 * sigma))), b = Math.min(P.N - 1, Math.floor(P.wlToIndex(l.wl + 5 * sigma)));
+      for (var i = a; i <= b; i++) { var z = (P.indexToWl(i) - l.wl) / sigma; y[i] += l.amp * Math.exp(-0.5 * z * z); }
+    });
+    for (var j = 0; j < P.N; j++) y[j] = Math.max(0, y[j] + noise * gauss());
+    return y;
+  }
+
+  // wl ± half ішіндегі ең жақын шың: орны мен биіктігі үш нүктелік log-параболамен нақтыланады
+  function peakAt(y, wl, half) {
+    var a = Math.max(1, Math.ceil(P.wlToIndex(wl - half))), b = Math.min(P.N - 2, Math.floor(P.wlToIndex(wl + half))), best = -1;
+    for (var i = a; i <= b; i++) {
+      if (y[i] < MIN_PEAK || y[i] < y[i - 1] || y[i] < y[i + 1]) continue;
+      if (best < 0 || Math.abs(P.indexToWl(i) - wl) < Math.abs(P.indexToWl(best) - wl)) best = i;
+    }
+    if (best < 0) return null;
+    var l = y[best - 1], c = y[best], r = y[best + 1], d = 0, h = c;
+    if (l > 0 && r > 0) {
+      var L = Math.log(l), C = Math.log(c), R = Math.log(r), den = L - 2 * C + R;
+      if (den < 0) { d = 0.5 * (L - R) / den; h = Math.exp(C - 0.25 * (L - R) * d); }
+    }
+    return { wl: P.indexToWl(best + d), height: h };
+  }
+
+  function maxPeak(y, lo, hi) {
+    var a = Math.ceil(P.wlToIndex(lo)), b = Math.floor(P.wlToIndex(hi)), m = a;
+    for (var i = a; i <= b; i++) if (y[i] > y[m]) m = i;
+    return peakAt(y, P.indexToWl(m), 0.5);
+  }
+
+  // ---------- №1: Бальмер сериясы ----------
+  var REF_LINE = 546.074;         // Hg I жасыл сызығы, калибрлеу үшін
+  function balmer(variant) {
+    var rng = rngFor(variant, 1);
+    var offset = round((rng() < 0.5 ? -1 : 1) * (0.8 + 1.2 * rng()), 2);
+    var temp = 9000 + 500 * Math.floor(rng() * 7);
+    var h = species('H I'), st = P.lteStrengths(h, temp), lines = [], wl = {}, top = 0;
+    for (var n = 3; n <= 8; n++) {
+      for (var i = 0; i < h.wl.length; i++) {
+        if (h.levels[h.lo[i]] !== '2' || h.levels[h.up[i]] !== String(n)) continue;
+        wl[n] = h.wl[i]; lines.push({ wl: h.wl[i] + offset, amp: st[i] }); top = Math.max(top, st[i]);
+      }
+    }
+    lines.forEach(function (l) { l.amp /= top; });
+    lines.push({ wl: REF_LINE + offset, amp: 0.6 });
+    var limit = T.vacToAir(T.seriesLimit(2));
+    function line(n, name) {
+      return { id: 'h' + n, type: 'number', unit: 'нм', answer: wl[n], tol: 0.3, prompt: name + ' сызығының түзетілген толқын ұзындығы',
+        hint: 'Графиктен ' + name + '-ны басып, шыңның орнын оқыңыз; одан 2-қадамдағы Δ-ны шегеріңіз.' };
+    }
+    return {
+      title: '№1. Бальмер сериясы және Ридберг тұрақтысы',
+      intro: ['Сутегі шамының спектрі калибрленбеген спектрометрмен жазылды: барлық сызық бірдей Δ-ға ығысқан. ' +
+        'Калибрлеу үшін сол кадрға сынаптың 546,074 нм сызығы қосылған (оң жақтағы жеке сызық).',
+        'Бальмер сериясы: 1/λ = R (1/2² − 1/n²), n = 3 (Hα), 4 (Hβ), 5 (Hγ).'],
+      spectrum: { y: synth(lines, 0.002, rng), lo: 380, hi: 690 },
+      steps: [
+        { id: 'ref', type: 'number', unit: 'нм', answer: REF_LINE + offset, tol: 0.2, prompt: 'Калибрлеу сызығы (Hg 546,074 нм) графикте қай толқында тұр?',
+          hint: '546 нм маңындағы шыңды басыңыз: орны мен биіктігі графиктің астында жазылады.' },
+        { id: 'delta', type: 'number', unit: 'нм', answer: offset, tol: 0.2, prompt: 'Ығысу Δ = өлшенген − 546,074 (таңбасымен)',
+          hint: 'Мысалы, шың 547,00 нм-де болса, Δ = +0,93 нм.' },
+        line(3, 'Hα'), line(4, 'Hβ'), line(5, 'Hγ'),
+        { id: 'r', type: 'number', unit: '×10⁷ м⁻¹', answer: T.RH / 1e7, rel: 0.001, prompt: 'Ридберг тұрақтысы R (үш сызықтан алынған орташа мән)',
+          hint: 'Әр сызық үшін R = 1 / (λ·(1/4 − 1/n²)), λ метрмен. Мысалы, Hα: R = 36 / (5·λ).',
+          explain: 'Сутегі үшін кестелік мән R_H = 1,09678·10⁷ м⁻¹.' },
+        { id: 'air', type: 'choice', answer: 0, prompt: 'Ауадағы λ-мен есептелген R кестелік R_H-тан неге шамамен 0,03 % үлкен?',
+          options: ['Формулаға вакуумдағы λ керек, ал ауада λ сәл қысқа', 'Детектордың шуы R-ді әрқашан үлкейтеді', 'Ядро массасы ескерілмеген'],
+          hint: 'Ауада жарық вакуумдағыдан баяу таралады (n ≈ 1,0003).' },
+        { id: 'limit', type: 'number', unit: 'нм', answer: limit, tol: 0.5, prompt: 'Бальмер сериясының шегі (n → ∞) қай толқында?',
+          hint: '1/λ = R/4, яғни λ = 4/R.' }
+      ]
+    };
+  }
+
+  // ---------- №2: белгісіз шам ----------
+  var LAMPS = [['H', 'Сутегі', 10000], ['He', 'Гелий', 15000], ['Li', 'Литий', 5000], ['Na', 'Натрий', 5000],
+    ['K', 'Калий', 5000], ['Hg', 'Сынап', 9000], ['Ne', 'Неон', 15000]];
+  var LAMP_PAIRS = (function () {
+    var pairs = [];
+    for (var i = 0; i < LAMPS.length; i++) for (var j = i + 1; j < LAMPS.length; j++) pairs.push([i, j]);
+    var rng = P.mulberry32(20261225);
+    for (var k = pairs.length - 1; k > 0; k--) { var m = Math.floor(rng() * (k + 1)), t = pairs[k]; pairs[k] = pairs[m]; pairs[m] = t; }
+    return pairs;
+  })();
+  function lampLines(sym, temp, scale) {
+    var sp = species(sym + ' I'), st = P.lteStrengths(sp, temp), top = 0, i;
+    for (i = 0; i < st.length; i++) if (sp.wl[i] >= 380 && sp.wl[i] <= 800) top = Math.max(top, st[i]);
+    var out = [];
+    for (i = 0; i < st.length; i++) if (sp.wl[i] >= 380 && sp.wl[i] <= 800 && st[i] >= 0.02 * top) out.push({ wl: sp.wl[i], amp: scale * st[i] / top });
+    return out;
+  }
+  function lamp(variant) {
+    var rng = rngFor(variant, 2);
+    var pair = LAMP_PAIRS[(variant - 1) % LAMP_PAIRS.length];
+    var first = rng() < 0.5 ? 0 : 1;
+    var a = LAMPS[pair[first]], b = LAMPS[pair[1 - first]];
+    var lines = lampLines(a[0], a[2], 1).concat(lampLines(b[0], b[2], 0.7));
+    var y = synth(lines, 0.002, rng);
+    var top = maxPeak(y, 380, 800), accept = [top.wl];
+    for (var i = 1; i < P.N - 1; i++) {   // биіктігі бірдей дерлік шыңдардың кез келгені дұрыс
+      if (y[i] >= 0.97 * top.height && y[i] >= y[i - 1] && y[i] >= y[i + 1]) accept.push(P.indexToWl(i));
+    }
+    return {
+      title: '№2. Белгісіз шам',
+      intro: ['Разрядтық шамда төмендегі тізімнен екі элемент бар. Сызықтарын тауып, қайсысы екенін анықтаңыз.',
+        'Көмек: «Анықтамалық» бөлімінде сызықтарды толқын ұзындығы бойынша іздеуге болады.'],
+      spectrum: { y: y, lo: 380, hi: 800 },
+      steps: [
+        { id: 'top', type: 'number', unit: 'нм', answer: top.wl, accept: accept, tol: 0.5, prompt: 'Ең биік шыңның толқын ұзындығы',
+          hint: 'Ең биік шыңды басыңыз.' },
+        { id: 'pair', type: 'pair', answer: [a[0], b[0]], prompt: 'Шамда қандай екі элемент бар?',
+          options: LAMPS.map(function (l) { return { value: l[0], label: l[0] + ' — ' + l[1] }; }),
+          hint: 'Әр элементтен кемінде екі сызық тауып тексеріңіз. Бір ғана сәйкестік жеткіліксіз.' },
+        { id: 'kind', type: 'choice', answer: 1, prompt: 'Бұл қандай спектр?', options: ['Үздіксіз спектр', 'Сызықтық (эмиссиялық) спектр', 'Жұтылу спектрі'],
+          hint: 'Қозған газ тек белгілі толқындарда сәуле шығарады.' }
+      ]
+    };
+  }
+
+  // ---------- №3: плазма температурасы ----------
+  var FE_LINES = [376.554, 382.588, 388.628, 404.581, 438.354, 495.760];
+  function feLine(wl) {
+    var sp = species('Fe I');
+    for (var i = 0; i < sp.wl.length; i++) if (Math.abs(sp.wl[i] - wl) < 0.0015) return { wl: sp.wl[i], ga: sp.ga[i], ek: sp.ek[i] };
+    throw new Error('Fe I сызығы жоқ: ' + wl);
+  }
+  // Больцман графигі: x = E_k, y = ln(I·λ/gA); көлбеуі −1/kT
+  function boltzmannFit(lines, heights) {
+    var x = lines.map(function (l) { return l.ek; });
+    var y = lines.map(function (l, i) { return Math.log(heights[i] * l.wl / l.ga); });
+    var f = ABS.linearFit(x, y);
+    return { x: x, y: y, slope: f.k, intercept: f.b, T: -1 / (P.KB * f.k), r2: f.r2 };
+  }
+  function plasma(variant) {
+    var rng = rngFor(variant, 3);
+    var temp = 8000 + 250 * Math.floor(rng() * 13);
+    var lines = FE_LINES.map(feLine), top = 0;
+    var amps = lines.map(function (l) { var v = l.ga / l.wl * Math.exp(-l.ek / (P.KB * temp)); top = Math.max(top, v); return v; })
+      .map(function (v) { return v / top; });
+    var y = synth(lines.map(function (l, i) { return { wl: l.wl, amp: amps[i] }; }), 0.0015, rng);
+    return {
+      title: '№3. Плазма температурасы (Больцман графигі)',
+      intro: ['Темір буының плазмасы. Қабаттаспайтын алты Fe I сызығы ғана көрсетілген (толық темір спектрі әлдеқайда тығыз).',
+        'LTE жағдайында I ∝ (g_k A_ki / λ)·exp(−E_k/kT), сондықтан ln(Iλ/g_kA_ki) нүктелері E_k бойынша көлбеуі −1/kT түзуге жатады.'],
+      spectrum: { y: y, lo: 368, hi: 505 },
+      table: { head: ['λ, нм', 'g_k·A_ki, с⁻¹', 'E_k, эВ'],
+        rows: lines.map(function (l) { return [l.wl.toFixed(3), sci(l.ga), l.ek.toFixed(3)]; }) },
+      lines: lines, temperature: temp,
+      steps: [
+        { id: 'heights', type: 'series', unit: '', prompt: 'Алты сызықтың биіктігін графиктен өлшеңіз',
+          items: amps.map(function (v, i) { return { label: lines[i].wl.toFixed(2) + ' нм', answer: v, tol: Math.max(0.008, 0.08 * v) }; }),
+          hint: 'Кестедегі толқынды «λ маңы» өрісіне жазып не шыңды басып, биіктігін көшіріңіз.' },
+        { id: 't', type: 'number', unit: 'K', answer: temp, rel: 0.08, prompt: 'Плазма температурасы (графиктің көлбеуінен)',
+          hint: 'T = −1 / (k·көлбеу), k = 8,617·10⁻⁵ эВ/K. Графикте көлбеу жазылған.' },
+        { id: 'slope', type: 'choice', answer: 0, prompt: 'Температура екі есе артса, Больцман түзуі қалай өзгереді?',
+          options: ['Жазықтау болады: көлбеудің модулі 2 есе кемиді', 'Тігірек болады: көлбеудің модулі 2 есе артады', 'Өзгермейді'],
+          hint: 'Көлбеу −1/kT-ге тең.' }
+      ]
+    };
+  }
+
+  // ---------- №4: Бугер–Ламберт–Бер ----------
+  var STANDARDS = [5, 10, 20, 30, 40];
+  function beer(variant) {
+    var rng = rngFor(variant, 4), gauss = P.gaussSource(rng);
+    var k = 0.015 + 0.015 * rng(), cx = 8 + 27 * rng();
+    var i0 = Math.round(38000 + 8000 * rng()), dark = Math.round(800 + 800 * rng());
+    function intensity(c) { return Math.round(dark + (i0 - dark) * Math.pow(10, -k * c) + 15 * gauss()); }
+    var readings = STANDARDS.map(intensity), unknown = intensity(cx);
+    function absorbance(i) { return -Math.log10((i - dark) / (i0 - dark)); }
+    var A = readings.map(absorbance), fit = ABS.linearFit(STANDARDS, A), ax = absorbance(unknown);
+    var rows = [['Таза еріткіш (эталон) I₀', '0', String(i0)], ['Қараңғы кадр D', '—', String(dark)]];
+    STANDARDS.forEach(function (c, i) { rows.push(['Стандарт ' + (i + 1), String(c), String(readings[i])]); });
+    rows.push(['Белгісіз ерітінді', '?', String(unknown)]);
+    return {
+      title: '№4. Бугер–Ламберт–Бер заңы',
+      intro: ['Боялған ерітіндінің жұтылу максимумындағы қарқындылықтар өлшенді. Белгісіз ерітіндінің концентрациясын табыңыз.',
+        'Жұтылу: A = −lg((I − D)/(I₀ − D)). Заң бойынша A = ε·l·c, сондықтан A–c графигі түзу.'],
+      table: { head: ['Ерітінді', 'c, мг/л', 'I, санақ'], rows: rows },
+      concentrations: STANDARDS,
+      steps: [
+        { id: 'a', type: 'series', unit: '', prompt: 'Бес стандарттың жұтылуын есептеңіз (үтірден кейін 3 таңба)',
+          items: A.map(function (v, i) { return { label: STANDARDS[i] + ' мг/л', answer: v, tol: 0.006 }; }),
+          hint: 'Алдымен I₀ − D мен I − D айырмаларын есептеңіз.' },
+        { id: 'k', type: 'number', unit: 'л/мг', answer: fit.k, rel: 0.03, prompt: 'Калибрлеу түзуінің көлбеуі k',
+          hint: 'A = k·c + b. Ең кіші квадраттар не графиктегі екі алыс нүкте: k ≈ ΔA/Δc.' },
+        { id: 'ax', type: 'number', unit: '', answer: ax, tol: 0.006, prompt: 'Белгісіз ерітіндінің жұтылуы A',
+          hint: 'Дәл стандарттардағыдай формуламен.' },
+        { id: 'cx', type: 'number', unit: 'мг/л', answer: (ax - fit.b) / fit.k, rel: 0.04, prompt: 'Белгісіз ерітіндінің концентрациясы',
+          hint: 'c = (A − b)/k; b — түзудің бос мүшесі (нөлге жуық).' },
+        { id: 'path', type: 'choice', answer: 0, prompt: 'Кюветадағы оптикалық жолды l екі есе арттырса, A қалай өзгереді?',
+          options: ['2 есе артады', '4 есе артады', 'Өзгермейді'], hint: 'A = ε·l·c.' }
+      ]
+    };
+  }
+
+  var LABS = [
+    { id: 'balmer', title: '№1. Бальмер сериясы және Ридберг тұрақтысы', build: balmer },
+    { id: 'lamp', title: '№2. Белгісіз шам', build: lamp },
+    { id: 'boltzmann', title: '№3. Плазма температурасы', build: plasma },
+    { id: 'beer', title: '№4. Бугер–Ламберт–Бер заңы', build: beer }
+  ];
+
+  function variantNumber(v) {
+    var n = Math.floor(Number(v));
+    return n >= 1 && n <= 999 ? n : 1;
+  }
+  function build(id, variant) {
+    var lab = LABS.find(function (l) { return l.id === id; });
+    if (!lab) throw new Error('Белгісіз жұмыс: ' + id);
+    var out = lab.build(variantNumber(variant));
+    out.id = id;
+    out.variant = variantNumber(variant);
+    return out;
+  }
+
+  // қазақша жазуда ондық бөлгіш үтір болуы мүмкін
+  function parseNumber(text) {
+    var s = String(text === undefined || text === null ? '' : text).replace(/\s/g, '').replace(/[−–]/g, '-').replace(',', '.');
+    return /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : NaN;
+  }
+  function near(v, answers, tol, rel) {
+    return answers.some(function (a) { return Math.abs(v - a) <= (tol !== undefined ? tol : rel * Math.abs(a)); });
+  }
+  // value: сан мәтіні / таңдау индексі / [екі мән] / [мәндер]
+  function check(step, value) {
+    if (step.type === 'choice') {
+      var i = parseNumber(value);
+      if (isNaN(i)) return { ok: false, message: 'Жауапты таңдаңыз.' };
+      return { ok: i === step.answer };
+    }
+    if (step.type === 'pair') {
+      if (!value || !value[0] || !value[1]) return { ok: false, message: 'Екі элементті де таңдаңыз.' };
+      if (value[0] === value[1]) return { ok: false, message: 'Екі түрлі элемент таңдаңыз.' };
+      var parts = value.map(function (v) { return step.answer.indexOf(v) >= 0; });
+      return { ok: parts[0] && parts[1], parts: parts };
+    }
+    if (step.type === 'series') {
+      var nums = step.items.map(function (it, k) { return parseNumber(value && value[k]); });
+      if (nums.some(isNaN)) return { ok: false, message: 'Барлық өрісті толтырыңыз.' };
+      var good = nums.map(function (v, k) { return near(v, [step.items[k].answer], step.items[k].tol, step.items[k].rel); });
+      return { ok: good.every(Boolean), parts: good };
+    }
+    var n = parseNumber(value);
+    if (isNaN(n)) return { ok: false, message: 'Сан енгізіңіз.' };
+    return { ok: near(n, step.accept || [step.answer], step.tol, step.rel) };
+  }
+
+  function score(lab, record) {
+    var done = (record && record.steps) || {};
+    return { correct: lab.steps.filter(function (s) { return done[s.id] && done[s.id].ok; }).length, total: lab.steps.length };
+  }
+
+  return { LABS: LABS, build: build, check: check, score: score, parseNumber: parseNumber, peakAt: peakAt,
+    boltzmannFit: boltzmannFit, variantNumber: variantNumber };
+});
+
+</script>
+<script>
 /* js/app.js */
 /* Спектр зертханасы: интерфейс. Физика — physics.js, ЖИ — ai.js, 3D — atomscene.js / benchscene.js. */
 (function () {
@@ -9026,6 +9380,453 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 
 </script>
 <script>
+/* js/labs-view.js */
+/* «Жұмыстар» бөлімі: виртуал зертханалық жұмыстар. Деректер мен тексеру — labwork.js.
+   Жауаптар осы браузерде сақталады, есеп басып шығарылады. */
+(function () {
+  'use strict';
+  var SL = window.SL, L = SL.labwork, P = SL.physics;
+  var KEY = 'sl.labs.v1';
+
+  function $(id) { return document.getElementById(id); }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function button(text, cls, onClick) {
+    var b = el('button', text, cls || 'btn small');
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && typeof s === 'object') return { name: String(s.name || ''), variant: L.variantNumber(s.variant), records: s.records || {} };
+    } catch (e) { /* жеке режим не бүлінген дерек: бастапқы күй */ }
+    return { name: '', variant: 1, records: {} };
+  }
+  var store = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* сақтау мүмкін болмаса, жұмыс жалғаса береді */ } }
+
+  var cache = {};
+  function labOf(id) { var k = id + ':' + store.variant; return cache[k] || (cache[k] = L.build(id, store.variant)); }
+  function recordOf(id) { var k = id + ':' + store.variant; return store.records[k] || (store.records[k] = { steps: {} }); }
+
+  var current = 'balmer', zoom = null, read = null;
+
+  // ---------- жұмыстар тізімі ----------
+  function renderList() {
+    var box = $('labList');
+    box.replaceChildren.apply(box, L.LABS.map(function (l) {
+      var lab = labOf(l.id), s = L.score(lab, store.records[l.id + ':' + store.variant]);
+      var b = button('', 'btn lab-item', function () { open(l.id); });
+      b.append(el('span', l.title), el('span', s.correct + '/' + s.total, 'lab-mark'));
+      b.setAttribute('aria-pressed', l.id === current ? 'true' : 'false');
+      return b;
+    }));
+  }
+  function updateScore() {
+    var s = L.score(labOf(current), recordOf(current));
+    $('labScore').textContent = s.correct + ' / ' + s.total + (s.correct === s.total ? ' ✓' : '');
+    renderList();
+  }
+
+  // ---------- график ----------
+  function yTop(y, lo, hi) {
+    var a = Math.max(0, Math.ceil(P.wlToIndex(lo))), b = Math.min(P.N - 1, Math.floor(P.wlToIndex(hi))), m = 0.05;
+    for (var i = a; i <= b; i++) if (y[i] > m) m = y[i];
+    return m * 1.12;
+  }
+  function niceStep(span, count) {
+    var raw = span / count, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * p;
+  }
+  var PAD = { l: 34, r: 10, t: 8, b: 22 };
+  function drawSpectrum(ctx, w, h, lab, range, mark, col) {
+    var y = lab.spectrum.y, lo = range[0], hi = range[1], top = yTop(y, lo, hi), W = w - PAD.l - PAD.r, H = h - PAD.t - PAD.b;
+    var X = function (wl) { return PAD.l + (wl - lo) / (hi - lo) * W; }, Y = function (v) { return PAD.t + H * (1 - v / top); };
+    ctx.font = '11px ' + col.font;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = col.grid;
+    ctx.fillStyle = col.axis;
+    var step = niceStep(hi - lo, Math.max(3, Math.floor(W / 70)));
+    ctx.textAlign = 'center';
+    for (var t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) {
+      ctx.beginPath(); ctx.moveTo(X(t), PAD.t); ctx.lineTo(X(t), PAD.t + H); ctx.stroke();
+      if (X(t) > PAD.l + 6 && X(t) < w - 26) ctx.fillText(String(+t.toFixed(2)), X(t), h - 6);
+    }
+    ctx.textAlign = 'right';
+    ctx.fillText('нм', w - 2, h - 6);
+    var ys = niceStep(top, 4);
+    for (var v = 0; v <= top; v += ys) {
+      ctx.beginPath(); ctx.moveTo(PAD.l, Y(v)); ctx.lineTo(PAD.l + W, Y(v)); ctx.stroke();
+      ctx.fillText(String(+v.toFixed(2)), PAD.l - 4, Y(v) + 4);
+    }
+    var a = Math.max(0, Math.floor(P.wlToIndex(lo))), b = Math.min(P.N - 1, Math.ceil(P.wlToIndex(hi))), i;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(PAD.l, PAD.t, W, H); ctx.clip();
+    ctx.strokeStyle = col.curve;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (i = a; i <= b; i++) {
+      var px = X(P.indexToWl(i)), py = Y(y[i]);
+      if (i === a) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    if (mark && mark.wl >= lo && mark.wl <= hi) {
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = col.accent;
+      ctx.beginPath(); ctx.moveTo(X(mark.wl), PAD.t); ctx.lineTo(X(mark.wl), PAD.t + H); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = col.accent;
+      ctx.beginPath(); ctx.arc(X(mark.wl), Y(mark.height), 4, 0, 2 * Math.PI); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function themeColors() {
+    return { grid: css('--graph-grid'), axis: css('--graph-axis'), curve: css('--graph-curve'), accent: css('--accent'), font: css('--font-mono') };
+  }
+  var PRINT_COLORS = { grid: '#d9dde3', axis: '#333', curve: '#111', accent: '#b35c00', font: 'monospace' };
+
+  function fit(cv) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return null;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+  function range() {
+    var sp = labOf(current).spectrum;
+    return zoom || [sp.lo, sp.hi];
+  }
+  function drawFigure() {
+    var lab = labOf(current);
+    if (!lab.spectrum) return;
+    var f = fit($('labCanvas'));
+    if (f) drawSpectrum(f.ctx, f.w, f.h, lab, range(), read, themeColors());
+  }
+  function probe(wl, half) {
+    var lab = labOf(current), peak = L.peakAt(lab.spectrum.y, wl, half);
+    read = peak;
+    $('labReadout').textContent = peak ? 'Шың: λ = ' + peak.wl.toFixed(2) + ' нм, биіктігі ' + peak.height.toFixed(3)
+      : wl.toFixed(1) + ' нм маңында шың жоқ.';
+    drawFigure();
+  }
+  function onCanvasClick(e) {
+    var cv = $('labCanvas'), box = cv.getBoundingClientRect(), r = range();
+    var W = box.width - PAD.l - PAD.r, x = e.clientX - box.left - PAD.l;
+    if (x < 0 || x > W) return;
+    var wl = r[0] + x / W * (r[1] - r[0]);
+    probe(wl, Math.max(2.5, 14 / W * (r[1] - r[0])));
+  }
+  function setZoom(on) {
+    var sp = labOf(current).spectrum;
+    if (on) {
+      var c = read ? read.wl : (sp.lo + sp.hi) / 2;
+      zoom = [Math.max(sp.lo, c - 10), Math.min(sp.hi, c + 10)];
+    } else zoom = null;
+    $('labUnzoom').disabled = !zoom;
+    drawFigure();
+  }
+
+  // ---------- Больцман және калибрлеу графиктері ----------
+  function seriesValues(lab, id) {
+    var rec = recordOf(current).steps[id];
+    return rec && rec.ok ? rec.value.map(L.parseNumber) : null;
+  }
+  function plotData() {
+    var lab = labOf(current);
+    if (current === 'boltzmann') {
+      var h = seriesValues(lab, 'heights');
+      if (!h) return null;
+      var f = L.boltzmannFit(lab.lines, h);
+      return { x: f.x, y: f.y, k: f.slope, b: f.intercept, xLabel: 'E_k, эВ', yLabel: 'ln(Iλ / g_kA_ki)',
+        note: 'көлбеу = ' + f.slope.toFixed(4).replace('-', '−') + ' эВ⁻¹, R² = ' + f.r2.toFixed(4) };
+    }
+    if (current === 'beer') {
+      var a = seriesValues(lab, 'a');
+      if (!a) return null;
+      var g = SL.absorbance.linearFit(lab.concentrations, a);
+      return { x: lab.concentrations, y: a, k: g.k, b: g.b, xLabel: 'c, мг/л', yLabel: 'A', zero: true, note: 'R² = ' + g.r2.toFixed(4) };
+    }
+    return null;
+  }
+  function drawPlot(ctx, w, h, d, col) {
+    var l = 52, r = 12, t = 24, b = 34, W = w - l - r, H = h - t - b;
+    var xmin = d.zero ? 0 : Math.min.apply(null, d.x) - 0.3, xmax = Math.max.apply(null, d.x) * (d.zero ? 1.08 : 1) + (d.zero ? 0 : 0.3);
+    var ymin = d.zero ? 0 : Math.min.apply(null, d.y), ymax = Math.max.apply(null, d.y);
+    var pad = (ymax - ymin) * 0.1 || 1;
+    if (!d.zero) ymin -= pad;
+    ymax += pad;
+    var X = function (v) { return l + (v - xmin) / (xmax - xmin) * W; }, Y = function (v) { return t + H * (1 - (v - ymin) / (ymax - ymin)); };
+    ctx.font = '11px ' + col.font;
+    ctx.strokeStyle = col.grid;
+    ctx.fillStyle = col.axis;
+    ctx.lineWidth = 1;
+    var xs = niceStep(xmax - xmin, 6), ys = niceStep(ymax - ymin, 5);
+    ctx.textAlign = 'center';
+    for (var v = Math.ceil(xmin / xs) * xs; v <= xmax + 1e-9; v += xs) {
+      ctx.beginPath(); ctx.moveTo(X(v), t); ctx.lineTo(X(v), t + H); ctx.stroke();
+      ctx.fillText(String(+v.toFixed(3)), X(v), t + H + 14);
+    }
+    ctx.fillText(d.xLabel, l + W / 2, h - 4);
+    ctx.textAlign = 'right';
+    for (v = Math.ceil(ymin / ys) * ys; v <= ymax + 1e-9; v += ys) {
+      ctx.beginPath(); ctx.moveTo(l, Y(v)); ctx.lineTo(l + W, Y(v)); ctx.stroke();
+      ctx.fillText(String(+v.toFixed(3)), l - 4, Y(v) + 4);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText(d.yLabel, 4, 14);
+    ctx.textAlign = 'right';
+    ctx.fillText(d.note, w - r, 14);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(l, t, W, H); ctx.clip();
+    ctx.strokeStyle = col.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X(xmin), Y(d.k * xmin + d.b)); ctx.lineTo(X(xmax), Y(d.k * xmax + d.b)); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = col.curve;
+    d.x.forEach(function (xv, i) { ctx.beginPath(); ctx.arc(X(xv), Y(d.y[i]), 4.5, 0, 2 * Math.PI); ctx.fill(); });
+  }
+  function renderPlot() {
+    var d = plotData(), box = $('labPlotBox');
+    box.hidden = !d;
+    if (!d) return;
+    $('labPlot').setAttribute('aria-label', d.yLabel + ' тәуелділігі ' + d.xLabel + ' бойынша; ' + d.note);
+    var f = fit($('labPlot'));
+    if (f) drawPlot(f.ctx, f.w, f.h, d, themeColors());
+  }
+
+  // ---------- қадамдар ----------
+  function inputBox(value) {
+    var i = document.createElement('input');
+    i.type = 'text';
+    i.inputMode = 'decimal';
+    i.autocomplete = 'off';
+    i.value = value === undefined ? '' : value;
+    return i;
+  }
+  function select(options, value, label) {
+    var s = el('select');
+    var none = el('option', '— таңдаңыз —');
+    none.value = '';
+    s.append(none);
+    options.forEach(function (o) {
+      var opt = el('option', o.label);
+      opt.value = o.value;
+      s.append(opt);
+    });
+    s.value = value || '';
+    s.setAttribute('aria-label', label);
+    return s;
+  }
+  function stepControls(step, saved) {
+    var row = el('div', undefined, 'lab-row'), fields = [];
+    if (step.type === 'choice') {
+      var sel = select(step.options.map(function (o, i) { return { value: String(i), label: o }; }), saved, step.prompt);
+      sel.classList.add('lab-wide');
+      fields.push(sel);
+      row.append(sel);
+    } else if (step.type === 'pair') {
+      [0, 1].forEach(function (k) {
+        var s = select(step.options, saved && saved[k], (k + 1) + '-элемент');
+        fields.push(s);
+        row.append(s);
+      });
+    } else if (step.type === 'series') {
+      var grid = el('div', undefined, 'lab-series');
+      step.items.forEach(function (it, k) {
+        var label = el('label', it.label), input = inputBox(saved && saved[k]);
+        label.append(input);
+        fields.push(input);
+        grid.append(label);
+      });
+      row.append(grid);
+    } else {
+      var input = inputBox(saved);
+      input.setAttribute('aria-label', step.prompt);
+      fields.push(input);
+      row.append(input);
+      if (step.unit) row.append(el('span', step.unit, 'lab-unit'));
+    }
+    return { row: row, fields: fields };
+  }
+  function valueOf(step, fields) {
+    if (step.type === 'pair' || step.type === 'series') return fields.map(function (f) { return f.value; });
+    return fields[0].value;
+  }
+  function showResult(step, msg, fields, result) {
+    msg.className = 'lab-msg ' + (result.ok ? 'ok' : 'bad');
+    fields.forEach(function (f) { f.removeAttribute('aria-invalid'); });
+    if (result.ok) msg.textContent = '✓ Дұрыс.' + (step.explain ? ' ' + step.explain : '');
+    else if (result.message) msg.textContent = result.message;
+    else if (step.type === 'series') {
+      result.parts.forEach(function (ok, k) { if (!ok) fields[k].setAttribute('aria-invalid', 'true'); });
+      msg.textContent = '✗ Белгіленген мәндерді қайта тексеріңіз.';
+    } else if (step.type === 'pair') msg.textContent = result.parts && (result.parts[0] || result.parts[1]) ? '✗ Элементтердің біреуі ғана дұрыс.' : '✗ Екі элемент те дұрыс емес.';
+    else msg.textContent = '✗ Дұрыс емес, қайта тексеріңіз.';
+  }
+  function stepItem(step) {
+    var rec = recordOf(current).steps[step.id], li = el('li', undefined, 'lab-step');
+    li.dataset.step = step.id;
+    var c = stepControls(step, rec && rec.value), msg = el('p', '', 'lab-msg'), hint = el('p', 'Кеңес: ' + step.hint, 'lab-hint');
+    hint.hidden = !(rec && rec.hint);
+    msg.setAttribute('role', 'status');
+    var check = function () {
+      var value = valueOf(step, c.fields), result = L.check(step, value), r = recordOf(current);
+      var entry = r.steps[step.id] || (r.steps[step.id] = { tries: 0, hint: false });
+      entry.value = value;
+      entry.ok = result.ok;
+      if (!result.message) entry.tries += 1;
+      save();
+      showResult(step, msg, c.fields, result);
+      updateScore();
+      if (step.type === 'series') renderPlot();
+    };
+    c.fields.forEach(function (f) { f.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); check(); } }); });
+    c.row.append(button('Тексеру', 'btn small lab-check', check), button('Кеңес', 'btn small', function () {
+      var r = recordOf(current), entry = r.steps[step.id] || (r.steps[step.id] = { tries: 0 });
+      entry.hint = true;
+      save();
+      hint.hidden = false;
+    }));
+    li.append(el('p', step.prompt, 'lab-prompt'), c.row, hint, msg);
+    if (rec && rec.value !== undefined && rec.ok !== undefined) showResult(step, msg, c.fields, L.check(step, rec.value));
+    return li;
+  }
+
+  // ---------- жұмысты ашу ----------
+  function dataTable(t) {
+    var table = el('table', undefined, 'lines lab-data'), head = el('tr');
+    t.head.forEach(function (h) { head.append(el('th', h)); });
+    var body = el('tbody');
+    t.rows.forEach(function (row) {
+      var tr = el('tr');
+      row.forEach(function (c) { tr.append(el('td', c, 'num')); });
+      body.append(tr);
+    });
+    var thead = el('thead');
+    thead.append(head);
+    table.append(thead, body);
+    return table;
+  }
+  function open(id) {
+    current = id;
+    zoom = null;
+    read = null;
+    var lab = labOf(id);
+    $('labTitle').textContent = lab.title;
+    var intro = $('labIntro');
+    intro.replaceChildren.apply(intro, lab.intro.map(function (t) { return el('p', t); }));
+    $('labFigure').hidden = !lab.spectrum;
+    $('labReadout').textContent = 'Шыңды басыңыз немесе «λ маңы» өрісіне толқын ұзындығын жазыңыз.';
+    $('labUnzoom').disabled = true;
+    $('labProbe').value = '';
+    var box = $('labTable');
+    box.hidden = !lab.table;
+    box.replaceChildren.apply(box, lab.table ? [dataTable(lab.table)] : []);
+    var steps = $('labSteps');
+    steps.replaceChildren.apply(steps, lab.steps.map(stepItem));
+    updateScore();
+    drawFigure();
+    renderPlot();
+  }
+
+  // ---------- есеп ----------
+  function answerText(step, rec) {
+    if (!rec || rec.value === undefined) return '—';
+    if (step.type === 'choice') return step.options[Number(rec.value)] || '—';
+    if (step.type === 'pair') return rec.value.filter(Boolean).join(' + ') || '—';
+    if (step.type === 'series') return step.items.map(function (it, k) { return it.label + ': ' + (rec.value[k] || '—'); }).join('; ');
+    return (rec.value || '—') + (rec.value && step.unit ? ' ' + step.unit : '');
+  }
+  function image(w, h, draw, alt) {
+    var cv = document.createElement('canvas');
+    cv.width = w * 2; cv.height = h * 2;
+    var ctx = cv.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    draw(ctx, w, h);
+    var img = el('img');
+    img.alt = alt;
+    img.src = cv.toDataURL('image/png');
+    return img;
+  }
+  function reportTable(head, rows) {
+    var t = dataTable({ head: head, rows: rows });
+    t.className = '';
+    return t;
+  }
+  function printReport() {
+    var lab = labOf(current), rec = recordOf(current), s = L.score(lab, rec), box = $('printReport');
+    box.replaceChildren(el('h1', 'Зертханалық жұмыс есебі'), el('p', lab.title, 'report-name'),
+      reportTable(['Сипаттама', 'Мәні'], [['Аты-жөні', store.name || '______________________'], ['Нұсқа', String(store.variant)],
+        ['Күні', new Date().toLocaleDateString('kk-KZ')], ['Дұрыс қадамдар', s.correct + ' / ' + s.total]]));
+    if (lab.spectrum) box.append(el('h2', 'Спектр'), image(760, 260, function (ctx, w, h) {
+      drawSpectrum(ctx, w, h, lab, [lab.spectrum.lo, lab.spectrum.hi], null, PRINT_COLORS);
+    }, 'Жұмыстың спектрі'));
+    if (lab.table) box.append(el('h2', 'Деректер'), reportTable(lab.table.head, lab.table.rows));
+    var d = plotData();
+    if (d) box.append(el('h2', 'График'), image(560, 260, function (ctx, w, h) { drawPlot(ctx, w, h, d, PRINT_COLORS); }, d.yLabel + ' — ' + d.xLabel));
+    box.append(el('h2', 'Жауаптар'), reportTable(['№', 'Тапсырма', 'Жауап', 'Нәтиже', 'Әрекет', 'Кеңес'], lab.steps.map(function (step, i) {
+      var r = rec.steps[step.id];
+      return [String(i + 1), step.prompt, answerText(step, r), r && r.ok ? '✓' : r && r.tries ? '✗' : '—', r && r.tries ? String(r.tries) : '0', r && r.hint ? 'қолданылды' : '—'];
+    })));
+    box.append(el('p', 'Спектр зертханасы. Сызықтар: NIST ASD. Спектр — модельденген дерек.', 'report-foot'),
+      el('p', 'Орындаған: ______________________    Тексерген: ______________________', 'report-sign'));
+    var imgs = Array.prototype.slice.call(box.querySelectorAll('img'));
+    Promise.all(imgs.map(function (img) { return img.complete ? null : new Promise(function (done) { img.onload = img.onerror = done; }); })).then(function () {
+      document.body.classList.add('printing-report');
+      window.print();
+    });
+  }
+
+  // ---------- іске қосу ----------
+  function redraw() { if (!$('viewLabs').hidden) { drawFigure(); renderPlot(); } }
+  function init() {
+    $('labName').value = store.name;
+    $('labVariant').value = store.variant;
+    $('labName').addEventListener('input', function () { store.name = this.value; save(); });
+    $('labVariant').addEventListener('change', function () {
+      store.variant = L.variantNumber(this.value);
+      this.value = store.variant;
+      save();
+      open(current);
+    });
+    $('labCanvas').addEventListener('click', onCanvasClick);
+    var onProbe = function () {
+      var wl = L.parseNumber($('labProbe').value);
+      if (isNaN(wl)) $('labReadout').textContent = 'Толқын ұзындығын нанометрмен жазыңыз.';
+      else probe(wl, 3);
+    };
+    $('labRead').addEventListener('click', onProbe);
+    $('labProbe').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); onProbe(); } });
+    $('labZoom').addEventListener('click', function () { setZoom(true); });
+    $('labUnzoom').addEventListener('click', function () { setZoom(false); });
+    $('labPrint').addEventListener('click', printReport);
+    $('labReset').addEventListener('click', function () {
+      if (!window.confirm('Осы жұмыстың (' + store.variant + '-нұсқа) жауаптарын өшіру керек пе?')) return;
+      delete store.records[current + ':' + store.variant];
+      save();
+      open(current);
+    });
+    window.addEventListener('resize', redraw);
+    new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    open(current);
+  }
+  init();
+})();
+
+</script>
+<script>
 /* js/campanel.js */
 /* «Камера» бөлімінің интерфейсі: сурет (файл / фото / тікелей камера / виртуал камера) → жолақ → спектр → калибровка → ЖИ.
    Есептеу — camera.js, виртуал сурет — camsim.js, модель — ai.js (камера домені, SL_MODEL_CAM). */
@@ -9039,7 +9840,7 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   var hasCamera = Boolean(MC && SL && SL.camera);
-  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'], tools: ['#viewTools', '#tools'] };
+  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'], tools: ['#viewTools', '#tools'], labs: ['#viewLabs', '#labs'] };
   $('#viewSeg').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view);
   });

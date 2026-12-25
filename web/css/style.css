@@ -426,6 +426,41 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
 .planck-t input[type="number"] { width: 100%; padding: 5px 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); font: 13px var(--font-mono); }
 #viewTools a { color: var(--accent); }
 
+/* ---------- зертханалық жұмыстар ---------- */
+.labs-layout { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .labs-layout { grid-template-columns: 270px minmax(0, 1fr); } }
+.lab-list { display: grid; gap: 6px; margin: 10px 0; }
+.lab-list .lab-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; }
+.lab-list .lab-item[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.lab-mark { font: 12px var(--font-mono); color: var(--muted); flex: none; }
+.lab-work header { flex-wrap: wrap; }
+#labScore { font: 13px var(--font-mono); }
+.lab-intro p { margin: 0 0 8px; font-size: 13.5px; }
+#labCanvas { display: block; width: 100%; height: 260px; border: 1px solid var(--line); border-radius: 6px; background: var(--graph-bg); cursor: crosshair; }
+#labPlot { display: block; width: 100%; max-width: 640px; height: 260px; margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--graph-bg); }
+.lab-tools { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.lab-tools input { width: 90px; }
+.lab-readout { margin: 6px 0 10px; font: 13px var(--font-mono); }
+.lab-work input[type="text"], .lab-work select { padding: 5px 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); color: var(--fg); font-size: 13px; }
+.lab-data { margin-bottom: 8px; }
+.lab-data tr { cursor: auto; }
+.lab-steps { margin: 12px 0 0; padding-left: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.lab-step { min-width: 0; }
+.lab-prompt { margin: 0 0 6px; font-weight: 600; font-size: 13.5px; }
+.lab-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lab-row > input[type="text"] { width: 130px; }
+.lab-row select { max-width: 100%; min-width: 0; }
+.lab-row .lab-wide { flex: 1 1 260px; width: 100%; }
+.lab-unit { color: var(--muted); font-size: 12.5px; }
+.lab-series { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; flex: 1 1 100%; }
+.lab-series label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.lab-series input { width: 100%; min-width: 0; }
+.lab-work [aria-invalid="true"] { border-color: var(--bad); }
+.lab-hint { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.lab-msg { margin: 4px 0 0; font-size: 13px; min-height: 1em; }
+.lab-msg.ok { color: var(--good); }
+.lab-msg.bad { color: var(--bad); }
+
 /* ---------- жұмыс кезеңі ---------- */
 .mystery-banner {
   border: 1px dashed var(--accent); border-radius: 8px; padding: 9px 12px; background: color-mix(in srgb, var(--accent) 9%, transparent);
@@ -447,6 +482,6 @@ table.lines tr[aria-selected="true"] { background: color-mix(in srgb, var(--acce
   .panel .body, .spec-wrap { padding-left: 10px; padding-right: 10px; }
 }
 @media (pointer: coarse) {
-  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile, #camAverage, #camDark, #camDarkClear, .tools-layout .btn, .tools-layout .chip, .tools-layout select, .tools-layout input { min-height: 44px; }
+  .graph-tools .btn, .top-btn, .help-btn, .help-head .btn, #camDrawRoi, #viewSeg button, .ref-layout .btn, .ref-layout .chip, #quizLevel button, .quiz-layout .btn, .peaks .btn, .peaks .chip, .wavecal .btn, .wavecal select, .wavecal input, .process-controls select, .process-controls input, .absorb-panel .btn, .absorb-panel select, .absorb-panel input, .measurement-layout .btn, #camSaveProfile, #camApplyProfile, #camDeleteProfile, #camAverage, #camDark, #camDarkClear, .tools-layout .btn, .tools-layout .chip, .tools-layout select, .tools-layout input, .labs-layout .btn, .labs-layout select, .labs-layout input { min-height: 44px; }
   .field :is(input, select) { min-height: 44px; font-size: 16px; }
 }

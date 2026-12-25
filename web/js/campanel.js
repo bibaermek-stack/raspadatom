@@ -10,7 +10,7 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   var hasCamera = Boolean(MC && SL && SL.camera);
-  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'], tools: ['#viewTools', '#tools'] };
+  var views = { lab: ['#viewLab', '#lab'], cam: ['#viewCam', '#camera'], measure: ['#viewMeasure', '#measurements'], ref: ['#viewRef', '#reference'], quiz: ['#viewQuiz', '#quiz'], tools: ['#viewTools', '#tools'], labs: ['#viewLabs', '#labs'] };
   $('#viewSeg').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view);
   });

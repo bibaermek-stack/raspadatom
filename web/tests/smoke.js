@@ -339,6 +339,49 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
     if (name === 'desktop') await page.click('#hydTable tbody tr:first-child button');
     else await page.click('#hydTable tbody tr:first-child td:first-child');
     check(await page.isVisible('#viewLab') && (await page.evaluate(() => window.__SL.state.sel[0].name)) === 'H I', name + ': зертханада ашылмады');
+    // зертханалық жұмыс: №1-ді аяғына дейін орындау, есеп, прогрестің сақталуы
+    await page.click('[data-view=labs]');
+    await page.fill('#labName', 'Тест Оқушы');
+    await page.fill('#labVariant', '12');
+    await page.press('#labVariant', 'Enter');
+    await page.locator('#labVariant').blur();
+    check(await page.locator('#labSteps .lab-step').count() === 8, name + ': жұмыс №1 қадамдары');
+    await page.fill('#labProbe', '546');
+    await page.click('#labRead');
+    const ref = Number((await page.textContent('#labReadout')).match(/λ = ([\d.]+)/)[1]), delta = ref - 546.074;
+    const answer = async (id, value) => {
+      await page.fill(`[data-step=${id}] input`, value);
+      await page.click(`[data-step=${id}] .lab-check`);
+    };
+    await answer('ref', ref.toFixed(2));
+    await answer('delta', delta.toFixed(2).replace('.', ','));
+    const R = [];
+    for (const [id, n, air] of [['h3', 3, 656.279], ['h4', 4, 486.135], ['h5', 5, 434.047]]) {
+      await page.fill('#labProbe', (air + delta).toFixed(2));
+      await page.click('#labRead');
+      const wl = Number((await page.textContent('#labReadout')).match(/λ = ([\d.]+)/)[1]) - delta;
+      R.push(1 / (wl * 1e-9 * (1 / 4 - 1 / (n * n))));
+      await answer(id, wl.toFixed(2));
+    }
+    await answer('r', (R.reduce((a, b) => a + b, 0) / 3 / 1e7).toFixed(5));
+    await page.selectOption('[data-step=air] select', '0');
+    await page.click('[data-step=air] .lab-check');
+    await answer('limit', '0');
+    check(/✗/.test(await page.textContent('[data-step=limit] .lab-msg')), name + ': қате жауап қабылданды');
+    await answer('limit', '364,6');
+    check((await page.textContent('#labScore')).startsWith('8 / 8'), name + ': жұмыс №1 бағасы: ' + await page.textContent('#labScore'));
+    await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed += 1; }; });
+    await page.click('#labPrint');
+    await page.waitForFunction(() => window.__printed === 1);
+    const printed = await page.textContent('#printReport');
+    check(printed.includes('Тест Оқушы') && printed.includes('8 / 8') && await page.locator('#printReport img').count() === 1, name + ': жұмыс есебі толық емес');
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await page.reload();
+    await page.click('[data-view=labs]');
+    check((await page.textContent('#labScore')).startsWith('8 / 8') && (await page.inputValue('#labVariant')) === '12', name + ': прогресс сақталмады');
+    for (const title of ['Белгісіз шам', 'Плазма', 'Бугер']) await page.click(`#labList button:has-text("${title}")`);
+    const overLabs = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overLabs <= 1, name + ': жұмыстар: көлденең скролл ' + overLabs + 'px');
     // ЖИ түсіндірмесі мен шуға сезімталдық
     await page.click('[data-view=lab]');
     await page.waitForFunction(() => document.querySelector('#aiBody button.why'));
